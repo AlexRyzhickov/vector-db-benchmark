@@ -3,8 +3,16 @@ results/
 target/
 **/target/
 
-goose/target/
+bench/target/
 import/target/
 
 *.hdf5
 *.tar.gz
+
+# Binaries are downloaded / built on demand (see Makefile), not stored in git.
+/casper/casper
+/qdrant/qdrant
+/bench/bench
+/bench/hwmon
+/import/import
+/.tools/

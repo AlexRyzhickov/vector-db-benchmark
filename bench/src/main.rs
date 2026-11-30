@@ -10,6 +10,7 @@ use std::env;
 use std::fs::File as StdFile;
 use std::io::{BufReader, Read};
 use std::sync::OnceLock;
+use std::time::Duration;
 
 const DEFAULT_VECTOR_DIM: usize = 96;
 const DEFAULT_VECTOR_POOL_SIZE: usize = 100_000;
@@ -430,8 +431,70 @@ async fn main() -> Result<(), GooseError> {
         eprintln!("Initialized Qdrant gRPC client at {}", cfg.qdrant_url);
     }
 
-    run_load_test().await?;
+    let sampler = start_hw_sampler()?;
+    let result = run_load_test().await;
+    stop_hw_sampler(sampler);
+    result?;
 
     eprintln!("All Goose load tests finished.");
     Ok(())
+}
+
+fn start_hw_sampler() -> Result<Option<bench::Handle>, GooseError> {
+    let path = match env::var("HW_METRICS_PATH") {
+        Ok(path) if !path.is_empty() => path,
+        _ => return Ok(None),
+    };
+    let interval_ms = match env::var("HW_SAMPLE_INTERVAL_MS") {
+        Ok(v) if !v.is_empty() => match v.parse::<u64>() {
+            Ok(ms) => ms,
+            Err(_) => {
+                return Err(GooseError::InvalidOption {
+                    option: "HW_SAMPLE_INTERVAL_MS".to_string(),
+                    value: v,
+                    detail: "expected unsigned integer milliseconds".to_string(),
+                });
+            }
+        },
+        _ => 1000,
+    };
+    if interval_ms == 0 {
+        return Err(GooseError::InvalidOption {
+            option: "HW_SAMPLE_INTERVAL_MS".to_string(),
+            value: "0".to_string(),
+            detail: "sample interval must be > 0".to_string(),
+        });
+    }
+    let server_pid = match env::var("HW_SERVER_PID") {
+        Ok(v) if !v.is_empty() => match v.parse::<u32>() {
+            Ok(pid) => Some(pid),
+            Err(_) => {
+                return Err(GooseError::InvalidOption {
+                    option: "HW_SERVER_PID".to_string(),
+                    value: v,
+                    detail: "expected unsigned integer PID".to_string(),
+                });
+            }
+        },
+        _ => None,
+    };
+
+    let handle = bench::start_to_file(&path, Duration::from_millis(interval_ms), server_pid).map_err(|err| GooseError::InvalidOption {
+        option: "HW_METRICS_PATH".to_string(),
+        value: path.clone(),
+        detail: format!("failed to start hardware sampler: {err}"),
+    })?;
+    eprintln!(
+        "Hardware sampler: path={path}, interval_ms={interval_ms}, server_pid={}",
+        server_pid.map(|pid| pid.to_string()).unwrap_or_else(|| "-".to_string())
+    );
+    Ok(Some(handle))
+}
+
+fn stop_hw_sampler(handle: Option<bench::Handle>) {
+    if let Some(handle) = handle {
+        if let Err(err) = handle.stop() {
+            eprintln!("hardware sampler error: {err}");
+        }
+    }
 }

@@ -5,7 +5,7 @@
 #   3. For each variant { no-quant, i8 }:
 #        - PUT /collections/<name> with the right config, load HDF5 via
 #          ./import/import (HTTP backend), wait until status=green.
-#        - For each k in $SEARCH_LIMITS run ./goose/goose-load-test (Qdrant
+#        - For each k in $SEARCH_LIMITS run ./bench/bench (Qdrant
 #          backend, gRPC) and save its output to
 #          results/qdrant/<variant>/k=<k>.log.
 #        - DELETE the collection between variants so the next round starts
@@ -26,14 +26,14 @@ SEARCH_LIMITS="${SEARCH_LIMITS:-10 100 1000}"
 EF_SEARCH="${EF_SEARCH:-10 100 1000}"
 # Pause after index build so CPU temperature settles before load test
 COOLDOWN_SECONDS="${COOLDOWN_SECONDS:-60}"
-# NUMA pinning: pin Qdrant + import to one socket and goose to the other so
+# NUMA pinning: pin Qdrant + import to one socket and bench to the other so
 # the load generator never steals CPU/cache from the server under test.
 # Empty = no pinning (single-socket machines, laptops).
 SERVER_NUMA_NODE="${SERVER_NUMA_NODE:-}"
 LOAD_NUMA_NODE="${LOAD_NUMA_NODE:-}"
 
-COLLECTION="deep-image-96-noindex"
-BASE_URL="http://localhost:6333"
+QDRANT_COLLECTION="test_collection"
+QDRANT_BASE_URL="http://localhost:6333"
 GRPC_URL="http://localhost:6334"
 IMPORT_BATCH_SIZE="${IMPORT_BATCH_SIZE:-512}"
 # Add optimizers_config only when this flag is enabled.
@@ -44,7 +44,7 @@ DEFAULT_SEGMENT_NUMBER="${QDRANT_DEFAULT_SEGMENT_NUMBER:-1}"
 QDRANT_DIR="$PERF_DIR/qdrant"
 QDRANT_BIN="$QDRANT_DIR/qdrant"
 IMPORT_BIN="$PERF_DIR/import/import"
-GOOSE_BIN="$PERF_DIR/goose/goose-load-test"
+BENCH_BIN="$PERF_DIR/bench/bench"
 
 QDRANT_PID=""
 LOGS_DIR="$RESULTS_DIR/qdrant/logs"
@@ -57,7 +57,7 @@ trap cleanup EXIT INT TERM
 # --- preflight --------------------------------------------------------------
 [[ -x "$QDRANT_BIN" ]] || { echo "ERROR: missing executable $QDRANT_BIN" >&2; exit 1; }
 [[ -x "$IMPORT_BIN" ]] || { echo "ERROR: missing executable $IMPORT_BIN" >&2; exit 1; }
-[[ -x "$GOOSE_BIN"  ]] || { echo "ERROR: missing executable $GOOSE_BIN"  >&2; exit 1; }
+[[ -x "$BENCH_BIN"  ]] || { echo "ERROR: missing executable $BENCH_BIN"  >&2; exit 1; }
 [[ -f "$HDF5"       ]] || { echo "ERROR: HDF5 dataset not found at $HDF5" >&2; exit 1; }
 if [[ "$USE_OPTIMIZERS_CONFIG" != "true" && "$USE_OPTIMIZERS_CONFIG" != "false" ]]; then
   echo "ERROR: USE_OPTIMIZERS_CONFIG must be 'true' or 'false', got '$USE_OPTIMIZERS_CONFIG'" >&2
@@ -74,7 +74,7 @@ fi
 read -ra NUMA_SERVER < <(numa_prefix "$SERVER_NUMA_NODE")
 read -ra NUMA_LOAD   < <(numa_prefix "$LOAD_NUMA_NODE")
 [[ ${#NUMA_SERVER[@]} -gt 0 ]] && log "Qdrant pinned to NUMA node $SERVER_NUMA_NODE"
-[[ ${#NUMA_LOAD[@]}   -gt 0 ]] && log "Goose/import pinned to NUMA node $LOAD_NUMA_NODE"
+[[ ${#NUMA_LOAD[@]}   -gt 0 ]] && log "Bench/import pinned to NUMA node $LOAD_NUMA_NODE"
 
 # --- 1. clean ---------------------------------------------------------------
 log "Cleaning $QDRANT_DIR (keeping only 'qdrant' binary)"
@@ -94,8 +94,8 @@ QDRANT_PID="$(cat "$LOGS_DIR/qdrant.pid")"
 log "Qdrant pid=$QDRANT_PID"
 
 # Qdrant's root returns version info on HTTP 200 once it's accepting connections.
-wait_for_http "$BASE_URL/readyz" "Qdrant HTTP" 60 || \
-  wait_for_http "$BASE_URL/"      "Qdrant HTTP" 60
+wait_for_http "$QDRANT_BASE_URL/readyz" "Qdrant HTTP" 60 || \
+  wait_for_http "$QDRANT_BASE_URL/"      "Qdrant HTTP" 60
 
 # --- 3. per-variant runs ----------------------------------------------------
 build_optimizers_config_block() {
@@ -111,7 +111,7 @@ EOF
 }
 
 create_collection_no_quant() {
-  log "Creating Qdrant collection '$COLLECTION' (no quantization)"
+  log "Creating Qdrant collection '$QDRANT_COLLECTION' (no quantization)"
   local body
   local optimizers_config_block
   optimizers_config_block="$(build_optimizers_config_block)"
@@ -129,11 +129,11 @@ create_collection_no_quant() {
 EOF
 )
   curl -fsS -X PUT -H 'Content-Type: application/json' \
-    -d "$body" "$BASE_URL/collections/$COLLECTION" >/dev/null
+    -d "$body" "$QDRANT_BASE_URL/collections/$QDRANT_COLLECTION" >/dev/null
 }
 
 create_collection_i8() {
-  log "Creating Qdrant collection '$COLLECTION' (int8 scalar quantization)"
+  log "Creating Qdrant collection '$QDRANT_COLLECTION' (int8 scalar quantization)"
   local body
   local optimizers_config_block
   optimizers_config_block="$(build_optimizers_config_block)"
@@ -158,13 +158,13 @@ create_collection_i8() {
 EOF
 )
   curl -fsS -X PUT -H 'Content-Type: application/json' \
-    -d "$body" "$BASE_URL/collections/$COLLECTION" >/dev/null
+    -d "$body" "$QDRANT_BASE_URL/collections/$QDRANT_COLLECTION" >/dev/null
 }
 
 delete_collection() {
-  log "Deleting Qdrant collection '$COLLECTION'"
+  log "Deleting Qdrant collection '$QDRANT_COLLECTION'"
   curl -fsS -X DELETE -H 'Content-Type: application/json' \
-    "$BASE_URL/collections/$COLLECTION" >/dev/null || true
+    "$QDRANT_BASE_URL/collections/$QDRANT_COLLECTION" >/dev/null || true
 }
 
 import_data() {
@@ -173,8 +173,8 @@ import_data() {
     --format hdf5 \
     --dataset train \
     --backend qdrant \
-    --base-url "$BASE_URL" \
-    --collection "$COLLECTION" \
+    --base-url "$QDRANT_BASE_URL" \
+    --collection "$QDRANT_COLLECTION" \
     --batch-size "$IMPORT_BATCH_SIZE" \
     --quiet \
     | tee "$LOGS_DIR/import.log"
@@ -208,10 +208,12 @@ run_goose() {
     OUTPUT_FORMAT=bin \
     HNSW_EF="$ef" \
     QDRANT_URL="$GRPC_URL" \
-    QDRANT_COLLECTION="$COLLECTION" \
+    QDRANT_COLLECTION="$QDRANT_COLLECTION" \
     USERS="$USERS" \
     RUN_TIME_SECONDS="$RUN_TIME_SECONDS" \
-      "${NUMA_LOAD[@]}" "$GOOSE_BIN" --host "$GRPC_URL" --hatch-rate "$USERS" \
+    HW_METRICS_PATH="$out_dir/k=${k}.hw.csv" \
+    HW_SERVER_PID="$QDRANT_PID" \
+      "${NUMA_LOAD[@]}" "$BENCH_BIN" --host "$GRPC_URL" --hatch-rate "$USERS" \
       2>&1 | tee "$out_file" || true
   done
 }
@@ -219,7 +221,7 @@ run_goose() {
 # Variant 1: no quantization
 create_collection_no_quant
 import_data
-wait_for_qdrant_green "$BASE_URL" "$COLLECTION"
+wait_for_qdrant_green "$QDRANT_BASE_URL" "$QDRANT_COLLECTION"
 log "Cooldown ${COOLDOWN_SECONDS}s — letting CPU settle after index build"
 sleep "$COOLDOWN_SECONDS"
 run_goose "no-quant"
@@ -228,7 +230,7 @@ run_goose "no-quant"
 delete_collection
 create_collection_i8
 import_data
-wait_for_qdrant_green "$BASE_URL" "$COLLECTION"
+wait_for_qdrant_green "$QDRANT_BASE_URL" "$QDRANT_COLLECTION"
 log "Cooldown ${COOLDOWN_SECONDS}s — letting CPU settle after index build"
 sleep "$COOLDOWN_SECONDS"
 run_goose "i8"
