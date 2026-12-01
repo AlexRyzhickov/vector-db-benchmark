@@ -84,6 +84,8 @@ log "Cleaning $QDRANT_DIR (keeping only 'qdrant' binary)"
 clean_dir "$QDRANT_DIR" "qdrant"
 
 mkdir -p "$LOGS_DIR"
+write_host_info "$RUN_ROOT/hardware.txt"
+log "Host info: $RUN_ROOT/hardware.txt"
 cat >"$RUN_ROOT/run.env" <<EOF
 USERS=$USERS
 RUN_TIME_SECONDS=$RUN_TIME_SECONDS

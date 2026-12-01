@@ -70,6 +70,8 @@ log "Cleaning $CASPER_DIR (keeping only 'casper' binary)"
 clean_dir "$CASPER_DIR" "casper"
 
 mkdir -p "$LOGS_DIR"
+write_host_info "$RUN_ROOT/hardware.txt"
+log "Host info: $RUN_ROOT/hardware.txt"
 cat >"$RUN_ROOT/run.env" <<EOF
 USERS=$USERS
 RUN_TIME_SECONDS=$RUN_TIME_SECONDS
