@@ -4,9 +4,10 @@
 #   make bench-qdrant  — same flow for Qdrant (no-quant then int8 scalar).
 #
 # Targets are split by area under ./make/:
-#   dev.mk     — download server binaries, build helper tools, dataset
-#   bench.mk   — bench-casper / bench-qdrant / clean-* and their knobs
-#   release.mk — package-linux-x86 (release archive)
+#   dev.mk            — download server binaries, build helper tools, dataset
+#   bench.mk          — bench-casper / bench-qdrant / clean-* and their knobs
+#   release.mk        — package-linux-x86 (release archive)
+#   scenarios/*.mk    — named scenarios; each run inside a scenario is sequential
 
 HERE := $(CURDIR)
 
@@ -16,7 +17,7 @@ QDRANT_VERSION ?= v1.20.2
 
 .DEFAULT_GOAL := help
 
-include make/dev.mk make/bench.mk make/release.mk
+include make/dev.mk make/bench.mk make/release.mk $(wildcard make/scenarios/*.mk)
 
 .PHONY: help
 
@@ -32,6 +33,9 @@ help:
 	@echo "  bench-qdrant   — full end-to-end bench against Qdrant (no-quant + int8)"
 	@echo "  clean-storage  — remove ./casper/storage, ./qdrant/storage, ./qdrant/snapshots"
 	@echo "  clean-results  — remove $(RESULTS_DIR) (bench logs and result files)"
+	@echo "  all-scenarios  — casper-scenario, then qdrant-scenario"
+	@echo "  casper-scenario "
+	@echo "  qdrant-scenario — USERS 32/64/128, with and without NUMA, then the same with 1 segment"
 	@echo ""
 	@echo "Variables (override on the command line):"
 	@echo "  HDF5=$(HDF5)"
@@ -44,6 +48,7 @@ help:
 	@echo "  QDRANT_DEFAULT_SEGMENT_NUMBER=$(QDRANT_DEFAULT_SEGMENT_NUMBER)"
 	@echo "  SERVER_NUMA_NODE=$(SERVER_NUMA_NODE)  (empty = no pinning)"
 	@echo "  LOAD_NUMA_NODE=$(LOAD_NUMA_NODE)    (empty = no pinning)"
+	@echo "  RUN_LABEL=$(RUN_LABEL)  (results subdirectory name; required for bench-*)"
 	@echo "  CASPER_VERSION=$(CASPER_VERSION)"
 	@echo "  QDRANT_VERSION=$(QDRANT_VERSION)"
 	@echo "  HDF5_URL=$(HDF5_URL)"

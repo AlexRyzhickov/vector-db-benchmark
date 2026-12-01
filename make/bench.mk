@@ -27,6 +27,9 @@ QDRANT_DEFAULT_SEGMENT_NUMBER ?= 1
 SERVER_NUMA_NODE ?=
 LOAD_NUMA_NODE ?=
 
+# Results subdirectory under results/<engine>/. Required for bench-casper and bench-qdrant.
+RUN_LABEL ?=
+
 .PHONY: bench-casper bench-qdrant clean-storage clean-results
 
 bench-casper: $(CASPER_BIN) $(IMPORT_BIN) $(BENCH_BIN)
@@ -36,6 +39,7 @@ bench-casper: $(CASPER_BIN) $(IMPORT_BIN) $(BENCH_BIN)
 	 EF_SEARCH="$(EF_SEARCH)" \
 	 SERVER_NUMA_NODE="$(SERVER_NUMA_NODE)" \
 	 LOAD_NUMA_NODE="$(LOAD_NUMA_NODE)" \
+	 RUN_LABEL="$(RUN_LABEL)" \
 	 ./scripts/bench_casper.sh
 
 bench-qdrant: $(QDRANT_BIN) $(IMPORT_BIN) $(BENCH_BIN)
@@ -45,6 +49,7 @@ bench-qdrant: $(QDRANT_BIN) $(IMPORT_BIN) $(BENCH_BIN)
 	 EF_SEARCH="$(EF_SEARCH)" \
 	 SERVER_NUMA_NODE="$(SERVER_NUMA_NODE)" \
 	 LOAD_NUMA_NODE="$(LOAD_NUMA_NODE)" \
+	 RUN_LABEL="$(RUN_LABEL)" \
 	 QDRANT_USE_OPTIMIZERS_CONFIG="$(QDRANT_USE_OPTIMIZERS_CONFIG)" \
 	 QDRANT_DEFAULT_SEGMENT_NUMBER="$(QDRANT_DEFAULT_SEGMENT_NUMBER)" \
 	 ./scripts/bench_qdrant.sh

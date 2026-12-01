@@ -7,7 +7,7 @@
 #          ./import/import (HTTP backend), wait until status=green.
 #        - For each k in $SEARCH_LIMITS run ./bench/bench (Qdrant
 #          backend, gRPC) and save its output to
-#          results/qdrant/<variant>/k=<k>.log.
+#          results/qdrant/<run-label>/<variant>/k=<k>.log.
 #        - DELETE the collection between variants so the next round starts
 #          clean (otherwise we'd be re-indexing on top of leftover data).
 #   4. Stop Qdrant.
@@ -31,15 +31,16 @@ COOLDOWN_SECONDS="${COOLDOWN_SECONDS:-60}"
 # Empty = no pinning (single-socket machines, laptops).
 SERVER_NUMA_NODE="${SERVER_NUMA_NODE:-}"
 LOAD_NUMA_NODE="${LOAD_NUMA_NODE:-}"
+: "${RUN_LABEL:?ERROR: RUN_LABEL is required (results directory name)}"
+# Add optimizers_config only when this flag is enabled.
+USE_OPTIMIZERS_CONFIG="${QDRANT_USE_OPTIMIZERS_CONFIG:-false}"
+# Target number of segments for optimizers_config.default_segment_number.
+DEFAULT_SEGMENT_NUMBER="${QDRANT_DEFAULT_SEGMENT_NUMBER:-1}"
 
 QDRANT_COLLECTION="test_collection"
 QDRANT_BASE_URL="http://localhost:6333"
 GRPC_URL="http://localhost:6334"
 IMPORT_BATCH_SIZE="${IMPORT_BATCH_SIZE:-512}"
-# Add optimizers_config only when this flag is enabled.
-USE_OPTIMIZERS_CONFIG="${QDRANT_USE_OPTIMIZERS_CONFIG:-false}"
-# Target number of segments for optimizers_config.default_segment_number.
-DEFAULT_SEGMENT_NUMBER="${QDRANT_DEFAULT_SEGMENT_NUMBER:-1}"
 
 QDRANT_DIR="$PERF_DIR/qdrant"
 QDRANT_BIN="$QDRANT_DIR/qdrant"
@@ -47,7 +48,8 @@ IMPORT_BIN="$PERF_DIR/import/import"
 BENCH_BIN="$PERF_DIR/bench/bench"
 
 QDRANT_PID=""
-LOGS_DIR="$RESULTS_DIR/qdrant/logs"
+RUN_ROOT="$RESULTS_DIR/qdrant/$RUN_LABEL"
+LOGS_DIR="$RUN_ROOT/logs"
 
 cleanup() {
   stop_pid "${QDRANT_PID:-}"
@@ -77,10 +79,21 @@ read -ra NUMA_LOAD   < <(numa_prefix "$LOAD_NUMA_NODE")
 [[ ${#NUMA_LOAD[@]}   -gt 0 ]] && log "Bench/import pinned to NUMA node $LOAD_NUMA_NODE"
 
 # --- 1. clean ---------------------------------------------------------------
+log "Results: $RUN_ROOT"
 log "Cleaning $QDRANT_DIR (keeping only 'qdrant' binary)"
 clean_dir "$QDRANT_DIR" "qdrant"
 
 mkdir -p "$LOGS_DIR"
+cat >"$RUN_ROOT/run.env" <<EOF
+USERS=$USERS
+RUN_TIME_SECONDS=$RUN_TIME_SECONDS
+SEARCH_LIMITS=$SEARCH_LIMITS
+EF_SEARCH=$EF_SEARCH
+SERVER_NUMA_NODE=$SERVER_NUMA_NODE
+LOAD_NUMA_NODE=$LOAD_NUMA_NODE
+QDRANT_USE_OPTIMIZERS_CONFIG=$USE_OPTIMIZERS_CONFIG
+QDRANT_DEFAULT_SEGMENT_NUMBER=$DEFAULT_SEGMENT_NUMBER
+EOF
 
 # --- 2. start Qdrant --------------------------------------------------------
 log "Starting Qdrant from $QDRANT_DIR"
@@ -182,7 +195,7 @@ import_data() {
 
 run_goose() {
   local variant="$1"
-  local out_dir="$RESULTS_DIR/qdrant/$variant"
+  local out_dir="$RUN_ROOT/$variant"
   local limits=()
   local ef_values=()
   mkdir -p "$out_dir"
@@ -235,4 +248,4 @@ log "Cooldown ${COOLDOWN_SECONDS}s — letting CPU settle after index build"
 sleep "$COOLDOWN_SECONDS"
 run_goose "i8"
 
-log "Qdrant bench complete. Results: $RESULTS_DIR/qdrant/"
+log "Qdrant bench complete. Results: $RUN_ROOT/"

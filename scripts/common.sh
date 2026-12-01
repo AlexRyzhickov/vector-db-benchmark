@@ -5,7 +5,13 @@
 set -euo pipefail
 
 # --- logging ----------------------------------------------------------------
-log() { printf '\n>>> %s\n' "$*"; }
+log() {
+  if [[ -n "${RUN_LABEL:-}" ]]; then
+    printf '\n>>> [%s] %s\n' "$RUN_LABEL" "$*"
+  else
+    printf '\n>>> %s\n' "$*"
+  fi
+}
 
 # --- directory hygiene ------------------------------------------------------
 # Remove everything inside $dir except the file named $keep. Used to wipe

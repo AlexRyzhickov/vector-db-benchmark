@@ -8,7 +8,7 @@
 #        - Import HDF5 via ./import/import, POST /index/start, wait until
 #          index.state is ready.
 #        - For each k in $SEARCH_LIMITS run ./bench/bench and save
-#          its output to results/casper/<quant>/k=<k>.log.
+#          its output to results/casper/<run-label>/<quant>/k=<k>.log.
 #   4. Stop Casper.
 
 set -euo pipefail
@@ -30,6 +30,7 @@ COOLDOWN_SECONDS="${COOLDOWN_SECONDS:-60}"
 # Empty = no pinning (single-socket machines, laptops).
 SERVER_NUMA_NODE="${SERVER_NUMA_NODE:-}"
 LOAD_NUMA_NODE="${LOAD_NUMA_NODE:-}"
+: "${RUN_LABEL:?ERROR: RUN_LABEL is required (results directory name)}"
 
 CASPER_COLLECTION="test_collection"
 DIM=96
@@ -42,7 +43,8 @@ IMPORT_BIN="$PERF_DIR/import/import"
 BENCH_BIN="$PERF_DIR/bench/bench"
 
 CASPER_PID=""
-LOGS_DIR="$RESULTS_DIR/casper/logs"
+RUN_ROOT="$RESULTS_DIR/casper/$RUN_LABEL"
+LOGS_DIR="$RUN_ROOT/logs"
 
 cleanup() {
   stop_pid "${CASPER_PID:-}"
@@ -63,10 +65,19 @@ read -ra NUMA_LOAD   < <(numa_prefix "$LOAD_NUMA_NODE")
 [[ ${#NUMA_LOAD[@]}   -gt 0 ]] && log "Bench/import pinned to NUMA node $LOAD_NUMA_NODE"
 
 # --- 1. clean ---------------------------------------------------------------
+log "Results: $RUN_ROOT"
 log "Cleaning $CASPER_DIR (keeping only 'casper' binary)"
 clean_dir "$CASPER_DIR" "casper"
 
 mkdir -p "$LOGS_DIR"
+cat >"$RUN_ROOT/run.env" <<EOF
+USERS=$USERS
+RUN_TIME_SECONDS=$RUN_TIME_SECONDS
+SEARCH_LIMITS=$SEARCH_LIMITS
+EF_SEARCH=$EF_SEARCH
+SERVER_NUMA_NODE=$SERVER_NUMA_NODE
+LOAD_NUMA_NODE=$LOAD_NUMA_NODE
+EOF
 
 # --- 2. start Casper --------------------------------------------------------
 log "Starting Casper from $CASPER_DIR"
@@ -138,7 +149,7 @@ build_index() {
 
 run_goose() {
   local quant="$1"
-  local out_dir="$RESULTS_DIR/casper/$quant"
+  local out_dir="$RUN_ROOT/$quant"
   local limits=()
   local ef_values=()
   mkdir -p "$out_dir"
@@ -180,4 +191,4 @@ for quant in f32 i8; do
   run_goose "$quant"
 done
 
-log "Casper bench complete. Results: $RESULTS_DIR/casper/"
+log "Casper bench complete. Results: $RUN_ROOT/"
