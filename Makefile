@@ -5,7 +5,7 @@
 #
 # Targets are split by area under ./make/:
 #   dev.mk     — download server binaries, build helper tools, dataset
-#   bench.mk   — bench-casper / bench-qdrant / clean and their knobs
+#   bench.mk   — bench-casper / bench-qdrant / clean-* and their knobs
 #   release.mk — package-linux-x86 (release archive)
 
 HERE := $(CURDIR)
@@ -30,7 +30,8 @@ help:
 	@echo "  package-linux-x86 — build tools + binaries and create the x86_64-unknown-linux-gnu archive"
 	@echo "  bench-casper   — full end-to-end bench against Casper (f32 + i8)"
 	@echo "  bench-qdrant   — full end-to-end bench against Qdrant (no-quant + int8)"
-	@echo "  clean          — remove ./results/ and per-server storage"
+	@echo "  clean-storage  — remove ./casper/storage, ./qdrant/storage, ./qdrant/snapshots"
+	@echo "  clean-results  — remove $(RESULTS_DIR) (bench logs and result files)"
 	@echo ""
 	@echo "Variables (override on the command line):"
 	@echo "  HDF5=$(HDF5)"

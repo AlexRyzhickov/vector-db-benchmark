@@ -27,7 +27,7 @@ QDRANT_DEFAULT_SEGMENT_NUMBER ?= 1
 SERVER_NUMA_NODE ?=
 LOAD_NUMA_NODE ?=
 
-.PHONY: bench-casper bench-qdrant clean
+.PHONY: bench-casper bench-qdrant clean-storage clean-results
 
 bench-casper: $(CASPER_BIN) $(IMPORT_BIN) $(BENCH_BIN)
 	@HDF5=$(HDF5) RESULTS_DIR=$(RESULTS_DIR) LICENSE_TOKEN=$(LICENSE_TOKEN) \
@@ -49,5 +49,8 @@ bench-qdrant: $(QDRANT_BIN) $(IMPORT_BIN) $(BENCH_BIN)
 	 QDRANT_DEFAULT_SEGMENT_NUMBER="$(QDRANT_DEFAULT_SEGMENT_NUMBER)" \
 	 ./scripts/bench_qdrant.sh
 
-clean:
-	rm -rf $(RESULTS_DIR) ./casper/storage ./qdrant/storage ./qdrant/snapshots
+clean-storage:
+	rm -rf ./casper/storage ./qdrant/storage ./qdrant/snapshots
+
+clean-results:
+	rm -rf $(RESULTS_DIR)
