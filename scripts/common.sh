@@ -34,9 +34,34 @@ write_host_info() {
 
     echo "=== memory ==="
     if [[ -r /proc/meminfo ]]; then
-      grep -E '^(MemTotal|MemFree|MemAvailable|Buffers|Cached|SwapTotal|SwapFree|HugePages_Total|Hugepagesize):' /proc/meminfo || true
+      grep -E '^(MemTotal|MemFree|MemAvailable|Buffers|Cached|SwapTotal|SwapFree|AnonHugePages|HugePages_Total|Hugepagesize):' /proc/meminfo || true
     else
       echo "/proc/meminfo: not available"
+    fi
+    echo
+
+    # Frequency policy: anything but `performance` makes results drift with
+    # how fast cores ramp up. Counted per value, since cores can differ.
+    echo "=== cpu governor ==="
+    local cpufreq=/sys/devices/system/cpu/cpu0/cpufreq
+    if [[ -r "$cpufreq/scaling_governor" ]]; then
+      echo "driver: $(cat "$cpufreq/scaling_driver" 2>/dev/null || echo unknown)"
+      echo "governors (cores per value):"
+      cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor 2>/dev/null | sort | uniq -c || true
+    else
+      echo "cpufreq: not available (VM/container or no driver)"
+    fi
+    echo
+
+    # Transparent Huge Pages: changes TLB misses on random HNSW access and
+    # can add tail-latency spikes. The current mode is the one in [brackets].
+    echo "=== transparent hugepages ==="
+    local thp=/sys/kernel/mm/transparent_hugepage
+    if [[ -r "$thp/enabled" ]]; then
+      echo "enabled: $(cat "$thp/enabled")"
+      echo "defrag:  $(cat "$thp/defrag" 2>/dev/null || echo unknown)"
+    else
+      echo "transparent_hugepage: not available"
     fi
     echo
 
