@@ -18,10 +18,6 @@ all-scenarios:
 	$(MAKE) casper-scenario
 	$(MAKE) qdrant-scenario
 
-
-	$(MAKE) RUN_LABEL=users-32 \bench-casper USERS=32 \
-
-
 casper-scenario: $(CASPER_BIN) $(IMPORT_BIN) $(BENCH_BIN)
 	$(MAKE) bench-casper USERS=32 RUN_LABEL=users-32
 	$(MAKE) bench-casper USERS=64 RUN_LABEL=users-64

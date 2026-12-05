@@ -69,6 +69,10 @@ log "Results: $RUN_ROOT"
 log "Cleaning $CASPER_DIR (keeping only 'casper' binary)"
 clean_dir "$CASPER_DIR" "casper"
 
+# Drop leftovers from a previous run with the same RUN_LABEL so stale
+# k=*.log files never mix with fresh ones.
+log "Cleaning $RUN_ROOT"
+rm -rf "$RUN_ROOT"
 mkdir -p "$LOGS_DIR"
 write_host_info "$RUN_ROOT/hardware.txt"
 log "Host info: $RUN_ROOT/hardware.txt"
