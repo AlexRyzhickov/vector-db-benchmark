@@ -5,7 +5,49 @@
 set -euo pipefail
 
 # --- logging ----------------------------------------------------------------
-log() { printf '\n>>> %s\n' "$*"; }
+log() {
+  if [[ -n "${RUN_LABEL:-}" ]]; then
+    printf '\n>>> [%s] %s\n' "$RUN_LABEL" "$*"
+  else
+    printf '\n>>> %s\n' "$*"
+  fi
+}
+
+# Snapshot of the machine under test. Written once per bench run, next to
+# run.env. Missing tools are noted and do not fail the run.
+write_host_info() {
+  local out="$1"
+  {
+    printf 'collected_at=%s\n\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date)"
+
+    echo "=== uname ==="
+    uname -a || true
+    echo
+
+    echo "=== lscpu ==="
+    if command -v lscpu >/dev/null 2>&1; then
+      lscpu || true
+    else
+      echo "lscpu: not installed"
+    fi
+    echo
+
+    echo "=== memory ==="
+    if [[ -r /proc/meminfo ]]; then
+      grep -E '^(MemTotal|MemFree|MemAvailable|Buffers|Cached|SwapTotal|SwapFree|HugePages_Total|Hugepagesize):' /proc/meminfo || true
+    else
+      echo "/proc/meminfo: not available"
+    fi
+    echo
+
+    echo "=== numa ==="
+    if command -v numactl >/dev/null 2>&1; then
+      numactl --hardware || true
+    else
+      echo "numactl: not installed"
+    fi
+  } >"$out"
+}
 
 # --- directory hygiene ------------------------------------------------------
 # Remove everything inside $dir except the file named $keep. Used to wipe
@@ -110,6 +152,65 @@ numa_prefix() {
     return 0
   fi
   printf 'numactl --cpunodebind=%s --membind=%s\n' "$node" "$node"
+}
+
+# --- server runtime ---------------------------------------------------------
+# SERVER_RUNTIME picks how the server under test is started:
+#   binary — the downloaded executable on the host (default)
+#   docker — the official image; storage lives in the container and goes away
+#            with it, so there is nothing to wipe between runs.
+# import/bench always run as host binaries.
+check_server_runtime() {
+  case "$1" in
+    binary|docker) ;;
+    *)
+      echo "ERROR: SERVER_RUNTIME must be 'binary' or 'docker', got '$1'" >&2
+      return 1
+      ;;
+  esac
+  if [[ "$1" == "docker" ]] && ! command -v docker >/dev/null 2>&1; then
+    echo "ERROR: SERVER_RUNTIME=docker but 'docker' is not installed" >&2
+    return 1
+  fi
+}
+
+# Docker counterpart of numa_prefix: echo `--cpuset-cpus=<node cpus>
+# --cpuset-mems=N` when $1 is set, otherwise nothing. numactl in front of
+# `docker run` would pin only the client, not the container.
+numa_docker_args() {
+  local node="$1"
+  if [[ -z "$node" ]]; then
+    echo
+    return 0
+  fi
+  local cpulist="/sys/devices/system/node/node${node}/cpulist"
+  if [[ ! -r "$cpulist" ]]; then
+    echo "WARNING: $cpulist not found, ignoring NUMA pinning for node=$node" >&2
+    echo
+    return 0
+  fi
+  printf -- '--cpuset-cpus=%s --cpuset-mems=%s\n' "$(<"$cpulist")" "$node"
+}
+
+check_hwmon() {
+  if [[ "$1" != "true" && "$1" != "false" ]]; then
+    echo "ERROR: HWMON must be 'true' or 'false', got '$1'" >&2
+    return 1
+  fi
+}
+
+# Stop container $1, save its output to $2.stdout / $2.stderr and remove it.
+# Safe to call when the name is empty or the container is gone.
+stop_container() {
+  local name="${1:-}"
+  local logs_prefix="$2"
+  if [[ -z "$name" ]] || ! docker inspect "$name" >/dev/null 2>&1; then
+    return 0
+  fi
+  log "Stopping container $name…"
+  docker stop -t 30 "$name" >/dev/null 2>&1 || true
+  docker logs "$name" >"$logs_prefix.stdout" 2>"$logs_prefix.stderr" || true
+  docker rm -f "$name" >/dev/null 2>&1 || true
 }
 
 # --- process control --------------------------------------------------------

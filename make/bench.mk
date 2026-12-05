@@ -27,27 +27,64 @@ QDRANT_DEFAULT_SEGMENT_NUMBER ?= 1
 SERVER_NUMA_NODE ?=
 LOAD_NUMA_NODE ?=
 
-.PHONY: bench-casper bench-qdrant clean
+# Results go to $(RESULTS_DIR)/<RUN_ID>/<engine>/[<RUN_LABEL>/]. RUN_ID is the
+# UTC start time of this `make` invocation; it is exported so every nested
+# $(MAKE) of a scenario writes under the same RUN_ID. RUN_LABEL is optional.
+ifndef RUN_ID
+RUN_ID := $(shell date -u +%Y%m%dT%H%M%SZ)
+endif
+export RUN_ID
+RUN_LABEL ?=
 
-bench-casper: $(CASPER_BIN) $(IMPORT_BIN) $(BENCH_BIN)
+# How the server under test is started: binary (downloaded executable on the
+# host) or docker (official image; storage stays inside the container).
+# import/bench always run as host binaries.
+SERVER_RUNTIME ?= binary
+CASPER_DOCKER_IMAGE ?= alexryzhickov/casper:$(CASPER_VERSION)
+QDRANT_DOCKER_IMAGE ?= qdrant/qdrant:$(QDRANT_VERSION)
+
+# Hardware sampler in bench (k=<k>.hw.csv): true | false. Always off with
+# SERVER_RUNTIME=docker.
+HWMON ?= true
+
+# The server binary is a prerequisite only when it is what we run.
+CASPER_SERVER_DEP := $(if $(filter docker,$(SERVER_RUNTIME)),,$(CASPER_BIN))
+QDRANT_SERVER_DEP := $(if $(filter docker,$(SERVER_RUNTIME)),,$(QDRANT_BIN))
+
+.PHONY: bench-casper bench-qdrant clean-storage clean-results
+
+bench-casper: $(CASPER_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN)
 	@HDF5=$(HDF5) RESULTS_DIR=$(RESULTS_DIR) LICENSE_TOKEN=$(LICENSE_TOKEN) \
 	 USERS=$(USERS) RUN_TIME_SECONDS=$(RUN_TIME_SECONDS) \
 	 SEARCH_LIMITS="$(SEARCH_LIMITS)" \
 	 EF_SEARCH="$(EF_SEARCH)" \
 	 SERVER_NUMA_NODE="$(SERVER_NUMA_NODE)" \
 	 LOAD_NUMA_NODE="$(LOAD_NUMA_NODE)" \
+	 RUN_ID="$(RUN_ID)" \
+	 RUN_LABEL="$(RUN_LABEL)" \
+	 SERVER_RUNTIME="$(SERVER_RUNTIME)" \
+	 HWMON="$(HWMON)" \
+	 CASPER_DOCKER_IMAGE="$(CASPER_DOCKER_IMAGE)" \
 	 ./scripts/bench_casper.sh
 
-bench-qdrant: $(QDRANT_BIN) $(IMPORT_BIN) $(BENCH_BIN)
+bench-qdrant: $(QDRANT_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN)
 	@HDF5=$(HDF5) RESULTS_DIR=$(RESULTS_DIR) \
 	 USERS=$(USERS) RUN_TIME_SECONDS=$(RUN_TIME_SECONDS) \
 	 SEARCH_LIMITS="$(SEARCH_LIMITS)" \
 	 EF_SEARCH="$(EF_SEARCH)" \
 	 SERVER_NUMA_NODE="$(SERVER_NUMA_NODE)" \
 	 LOAD_NUMA_NODE="$(LOAD_NUMA_NODE)" \
+	 RUN_ID="$(RUN_ID)" \
+	 RUN_LABEL="$(RUN_LABEL)" \
+	 SERVER_RUNTIME="$(SERVER_RUNTIME)" \
+	 HWMON="$(HWMON)" \
+	 QDRANT_DOCKER_IMAGE="$(QDRANT_DOCKER_IMAGE)" \
 	 QDRANT_USE_OPTIMIZERS_CONFIG="$(QDRANT_USE_OPTIMIZERS_CONFIG)" \
 	 QDRANT_DEFAULT_SEGMENT_NUMBER="$(QDRANT_DEFAULT_SEGMENT_NUMBER)" \
 	 ./scripts/bench_qdrant.sh
 
-clean:
-	rm -rf $(RESULTS_DIR) ./casper/storage ./qdrant/storage ./qdrant/snapshots
+clean-storage:
+	rm -rf ./casper/storage ./qdrant/storage ./qdrant/snapshots
+
+clean-results:
+	rm -rf $(RESULTS_DIR)
