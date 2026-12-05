@@ -27,7 +27,13 @@ QDRANT_DEFAULT_SEGMENT_NUMBER ?= 1
 SERVER_NUMA_NODE ?=
 LOAD_NUMA_NODE ?=
 
-# Results subdirectory under results/<engine>/. Required for bench-casper and bench-qdrant.
+# Results go to $(RESULTS_DIR)/<RUN_ID>/<engine>/[<RUN_LABEL>/]. RUN_ID is the
+# UTC start time of this `make` invocation; it is exported so every nested
+# $(MAKE) of a scenario writes under the same RUN_ID. RUN_LABEL is optional.
+ifndef RUN_ID
+RUN_ID := $(shell date -u +%Y%m%dT%H%M%SZ)
+endif
+export RUN_ID
 RUN_LABEL ?=
 
 # How the server under test is started: binary (downloaded executable on the
@@ -54,6 +60,7 @@ bench-casper: $(CASPER_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN)
 	 EF_SEARCH="$(EF_SEARCH)" \
 	 SERVER_NUMA_NODE="$(SERVER_NUMA_NODE)" \
 	 LOAD_NUMA_NODE="$(LOAD_NUMA_NODE)" \
+	 RUN_ID="$(RUN_ID)" \
 	 RUN_LABEL="$(RUN_LABEL)" \
 	 SERVER_RUNTIME="$(SERVER_RUNTIME)" \
 	 HWMON="$(HWMON)" \
@@ -67,6 +74,7 @@ bench-qdrant: $(QDRANT_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN)
 	 EF_SEARCH="$(EF_SEARCH)" \
 	 SERVER_NUMA_NODE="$(SERVER_NUMA_NODE)" \
 	 LOAD_NUMA_NODE="$(LOAD_NUMA_NODE)" \
+	 RUN_ID="$(RUN_ID)" \
 	 RUN_LABEL="$(RUN_LABEL)" \
 	 SERVER_RUNTIME="$(SERVER_RUNTIME)" \
 	 HWMON="$(HWMON)" \

@@ -2,7 +2,7 @@
 
 This repository is a high-load benchmark harness for Casper and Qdrant. Compared versions: Casper `v0.2.0` vs Qdrant `v1.20.2`. The load-testing layer in this project is built on top of the [Goose](https://github.com/tag1consulting/goose) library.
 
-All logs and benchmark outputs are saved under `results/`. Each `bench` run also writes a hardware trace `k=<k>.hw.csv` next to the log: per-core CPU, system RAM/swap, and the server process RSS, sampled once per second so RPS can be aligned with host load. The same sampler is available on its own as `./bench/hwmon`. Turn the trace off with `HWMON=false`; it is always off with `SERVER_RUNTIME=docker`.
+All logs and benchmark outputs are saved under `results/<RUN_ID>/<engine>/[<RUN_LABEL>/]`: `RUN_ID` is the UTC start time of the `make` invocation (a whole scenario shares it), `RUN_LABEL` is optional. Earlier runs are never overwritten. Each `bench` run also writes a hardware trace `k=<k>.hw.csv` next to the log: per-core CPU, system RAM/swap, and the server process RSS, sampled once per second so RPS can be aligned with host load. The same sampler is available on its own as `./bench/hwmon`. Turn the trace off with `HWMON=false`; it is always off with `SERVER_RUNTIME=docker`.
 
 ## Download and Extract
 

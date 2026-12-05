@@ -1,16 +1,16 @@
 # Scenarios. Each line starts only after the previous server has exited.
 # `make all-scenarios` runs casper-scenario, then qdrant-scenario.
 #
-# Each run writes its own tree:
-#   results/<engine>/users-32/
-#   results/<engine>/users-64/
-#   results/<engine>/users-128/
-#   results/<engine>/users-32-server1-load0/
-#   results/<engine>/users-64-server1-load0/
-#   results/<engine>/users-128-server1-load0/
+# All runs of one `make` invocation share RUN_ID (UTC start time), so a
+# scenario lands in one tree; each run gets its own RUN_LABEL under it:
+#   results/<RUN_ID>/<engine>/users-32/
+#   results/<RUN_ID>/<engine>/users-64/
+#   results/<RUN_ID>/<engine>/users-128/
+#   results/<RUN_ID>/<engine>/users-32-server1-load0/
+#   ...
 # Qdrant runs with one segment use RUN_LABEL ...-segments-1:
-#   results/qdrant/users-32-segments-1/
-#   results/qdrant/users-32-server1-load0-segments-1/
+#   results/<RUN_ID>/qdrant/users-32-segments-1/
+#   results/<RUN_ID>/qdrant/users-32-server1-load0-segments-1/
 
 .PHONY: all-scenarios casper-scenario qdrant-scenario
 

@@ -31,7 +31,11 @@ COOLDOWN_SECONDS="${COOLDOWN_SECONDS:-60}"
 # Empty = no pinning (single-socket machines, laptops).
 SERVER_NUMA_NODE="${SERVER_NUMA_NODE:-}"
 LOAD_NUMA_NODE="${LOAD_NUMA_NODE:-}"
-: "${RUN_LABEL:?ERROR: RUN_LABEL is required (results directory name)}"
+# Results go to results/<RUN_ID>/casper/[<RUN_LABEL>/]. RUN_ID is one per
+# `make` invocation (a whole scenario shares it); a new one is made here when
+# the script is run directly. RUN_LABEL is optional.
+RUN_ID="${RUN_ID:-$(date -u +%Y%m%dT%H%M%SZ)}"
+RUN_LABEL="${RUN_LABEL:-}"
 # binary = ./casper/casper on the host, docker = $CASPER_DOCKER_IMAGE.
 SERVER_RUNTIME="${SERVER_RUNTIME:-binary}"
 CASPER_DOCKER_IMAGE="${CASPER_DOCKER_IMAGE:-}"
@@ -51,7 +55,7 @@ BENCH_BIN="$PERF_DIR/bench/bench"
 
 CASPER_PID=""
 CASPER_CONTAINER=""
-RUN_ROOT="$RESULTS_DIR/casper/$RUN_LABEL"
+RUN_ROOT="$RESULTS_DIR/$RUN_ID/casper${RUN_LABEL:+/$RUN_LABEL}"
 LOGS_DIR="$RUN_ROOT/logs"
 
 cleanup() {
@@ -80,6 +84,12 @@ fi
 [[ -f "$HDF5"       ]] || { echo "ERROR: HDF5 dataset not found at $HDF5" >&2; exit 1; }
 : "${LICENSE_TOKEN:?ERROR: LICENSE_TOKEN env var is required}"
 
+# Every run gets its own directory; never write over an earlier one.
+if [[ -e "$RUN_ROOT" ]]; then
+  echo "ERROR: $RUN_ROOT already exists; pick another RUN_ID or RUN_LABEL" >&2
+  exit 1
+fi
+
 # Resolve NUMA prefixes once. Arrays so the empty case = no prefix.
 if [[ "$SERVER_RUNTIME" == "docker" ]]; then
   NUMA_SERVER=()
@@ -100,14 +110,12 @@ if [[ "$SERVER_RUNTIME" == "binary" ]]; then
   clean_dir "$CASPER_DIR" "casper"
 fi
 
-# Drop leftovers from a previous run with the same RUN_LABEL so stale
-# k=*.log files never mix with fresh ones.
-log "Cleaning $RUN_ROOT"
-rm -rf "$RUN_ROOT"
 mkdir -p "$LOGS_DIR"
 write_host_info "$RUN_ROOT/hardware.txt"
 log "Host info: $RUN_ROOT/hardware.txt"
 cat >"$RUN_ROOT/run.env" <<EOF
+RUN_ID=$RUN_ID
+RUN_LABEL=$RUN_LABEL
 USERS=$USERS
 RUN_TIME_SECONDS=$RUN_TIME_SECONDS
 SEARCH_LIMITS=$SEARCH_LIMITS
