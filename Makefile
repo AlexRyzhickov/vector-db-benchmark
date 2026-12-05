@@ -35,7 +35,7 @@ help:
 	@echo "  clean-results  — remove $(RESULTS_DIR) (bench logs and result files)"
 	@echo "  all-scenarios  — casper-scenario, then qdrant-scenario"
 	@echo "  casper-scenario "
-	@echo "  qdrant-scenario — USERS 32/64/128, with and without NUMA, then the same with 1 segment"
+	@echo "  qdrant-scenario — USERS 32/64/128: default, 1 segment, NUMA, NUMA + 1 segment"
 	@echo ""
 	@echo "Variables (override on the command line):"
 	@echo "  HDF5=$(HDF5)"
