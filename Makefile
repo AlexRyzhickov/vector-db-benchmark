@@ -7,7 +7,7 @@
 #   dev.mk            — download server binaries, build helper tools, dataset
 #   bench.mk          — bench-casper / bench-qdrant / clean-* and their knobs
 #   release.mk        — package-linux-x86 (release archive)
-#   scenarios/*.mk    — named scenarios; each run inside a scenario is sequential
+#   scenarios/all.mk  — named scenarios; each run inside a scenario is sequential
 
 HERE := $(CURDIR)
 
@@ -17,7 +17,7 @@ QDRANT_VERSION ?= v1.20.2
 
 .DEFAULT_GOAL := help
 
-include make/dev.mk make/bench.mk make/release.mk $(wildcard make/scenarios/*.mk)
+include make/dev.mk make/bench.mk make/release.mk make/scenarios/all.mk
 
 .PHONY: help
 
@@ -34,7 +34,7 @@ help:
 	@echo "  clean-storage  — remove ./casper/storage, ./qdrant/storage, ./qdrant/snapshots"
 	@echo "  clean-results  — remove $(RESULTS_DIR) (bench logs and result files)"
 	@echo "  all-scenarios  — casper-scenario, then qdrant-scenario"
-	@echo "  casper-scenario "
+	@echo "  casper-scenario — USERS 32/64/128, without and with NUMA"
 	@echo "  qdrant-scenario — USERS 32/64/128: default, 1 segment, NUMA, NUMA + 1 segment"
 	@echo ""
 	@echo "Variables (override on the command line):"

@@ -16,3 +16,5 @@ import/target/
 /bench/hwmon
 /import/import
 /.tools/
+
+.DS_Store

@@ -8,7 +8,7 @@
 #          ./import/import (HTTP backend), wait until status=green.
 #        - For each k in $SEARCH_LIMITS run ./bench/bench (Qdrant
 #          backend, gRPC) and save its output to
-#          results/qdrant/<run-label>/<variant>/k=<k>.log.
+#          results/<RUN_ID>/qdrant/[<RUN_LABEL>/]<variant>/k=<k>.log.
 #        - DELETE the collection between variants so the next round starts
 #          clean (otherwise we'd be re-indexing on top of leftover data).
 #   4. Stop Qdrant.

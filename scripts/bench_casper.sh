@@ -8,8 +8,8 @@
 #          for that quantization (the schema is fixed at creation).
 #        - Import HDF5 via ./import/import, POST /index/start, wait until
 #          index.state is ready.
-#        - For each k in $SEARCH_LIMITS run ./bench/bench and save
-#          its output to results/casper/<run-label>/<quant>/k=<k>.log.
+#        - For each k in $SEARCH_LIMITS run ./bench/bench and save its output
+#          to results/<RUN_ID>/casper/[<RUN_LABEL>/]<quant>/k=<k>.log.
 #   4. Stop Casper.
 
 set -euo pipefail
