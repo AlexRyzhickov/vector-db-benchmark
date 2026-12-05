@@ -154,6 +154,65 @@ numa_prefix() {
   printf 'numactl --cpunodebind=%s --membind=%s\n' "$node" "$node"
 }
 
+# --- server runtime ---------------------------------------------------------
+# SERVER_RUNTIME picks how the server under test is started:
+#   binary — the downloaded executable on the host (default)
+#   docker — the official image; storage lives in the container and goes away
+#            with it, so there is nothing to wipe between runs.
+# import/bench always run as host binaries.
+check_server_runtime() {
+  case "$1" in
+    binary|docker) ;;
+    *)
+      echo "ERROR: SERVER_RUNTIME must be 'binary' or 'docker', got '$1'" >&2
+      return 1
+      ;;
+  esac
+  if [[ "$1" == "docker" ]] && ! command -v docker >/dev/null 2>&1; then
+    echo "ERROR: SERVER_RUNTIME=docker but 'docker' is not installed" >&2
+    return 1
+  fi
+}
+
+# Docker counterpart of numa_prefix: echo `--cpuset-cpus=<node cpus>
+# --cpuset-mems=N` when $1 is set, otherwise nothing. numactl in front of
+# `docker run` would pin only the client, not the container.
+numa_docker_args() {
+  local node="$1"
+  if [[ -z "$node" ]]; then
+    echo
+    return 0
+  fi
+  local cpulist="/sys/devices/system/node/node${node}/cpulist"
+  if [[ ! -r "$cpulist" ]]; then
+    echo "WARNING: $cpulist not found, ignoring NUMA pinning for node=$node" >&2
+    echo
+    return 0
+  fi
+  printf -- '--cpuset-cpus=%s --cpuset-mems=%s\n' "$(<"$cpulist")" "$node"
+}
+
+check_hwmon() {
+  if [[ "$1" != "true" && "$1" != "false" ]]; then
+    echo "ERROR: HWMON must be 'true' or 'false', got '$1'" >&2
+    return 1
+  fi
+}
+
+# Stop container $1, save its output to $2.stdout / $2.stderr and remove it.
+# Safe to call when the name is empty or the container is gone.
+stop_container() {
+  local name="${1:-}"
+  local logs_prefix="$2"
+  if [[ -z "$name" ]] || ! docker inspect "$name" >/dev/null 2>&1; then
+    return 0
+  fi
+  log "Stopping container $name…"
+  docker stop -t 30 "$name" >/dev/null 2>&1 || true
+  docker logs "$name" >"$logs_prefix.stdout" 2>"$logs_prefix.stderr" || true
+  docker rm -f "$name" >/dev/null 2>&1 || true
+}
+
 # --- process control --------------------------------------------------------
 # Send SIGTERM to a PID and wait until it actually exits (max 30s),
 # then SIGKILL if still alive. Safe to call when pid is empty / dead.

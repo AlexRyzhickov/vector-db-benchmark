@@ -18,7 +18,7 @@ all-scenarios:
 	$(MAKE) casper-scenario
 	$(MAKE) qdrant-scenario
 
-casper-scenario: $(CASPER_BIN) $(IMPORT_BIN) $(BENCH_BIN)
+casper-scenario: $(CASPER_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN)
 	$(MAKE) bench-casper USERS=32 RUN_LABEL=users-32
 	$(MAKE) bench-casper USERS=64 RUN_LABEL=users-64
 	$(MAKE) bench-casper USERS=128 RUN_LABEL=users-128
@@ -26,7 +26,7 @@ casper-scenario: $(CASPER_BIN) $(IMPORT_BIN) $(BENCH_BIN)
 	$(MAKE) bench-casper USERS=64 SERVER_NUMA_NODE=1 LOAD_NUMA_NODE=0 RUN_LABEL=users-64-server1-load0
 	$(MAKE) bench-casper USERS=128 SERVER_NUMA_NODE=1 LOAD_NUMA_NODE=0 RUN_LABEL=users-128-server1-load0
 
-qdrant-scenario: $(QDRANT_BIN) $(IMPORT_BIN) $(BENCH_BIN)
+qdrant-scenario: $(QDRANT_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN)
 	$(MAKE) bench-qdrant USERS=32 RUN_LABEL=users-32
 	$(MAKE) bench-qdrant USERS=64 RUN_LABEL=users-64
 	$(MAKE) bench-qdrant USERS=128 RUN_LABEL=users-128

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # End-to-end Qdrant bench:
-#   1. Wipe ./qdrant/ except the binary itself.
-#   2. Start ./qdrant/qdrant (HTTP 6333, gRPC 6334 — defaults).
+#   1. Wipe ./qdrant/ except the binary itself (SERVER_RUNTIME=binary only).
+#   2. Start Qdrant (HTTP 6333, gRPC 6334): ./qdrant/qdrant, or
+#      $QDRANT_DOCKER_IMAGE when SERVER_RUNTIME=docker.
 #   3. For each variant { no-quant, i8 }:
 #        - PUT /collections/<name> with the right config, load HDF5 via
 #          ./import/import (HTTP backend), wait until status=green.
@@ -32,6 +33,12 @@ COOLDOWN_SECONDS="${COOLDOWN_SECONDS:-60}"
 SERVER_NUMA_NODE="${SERVER_NUMA_NODE:-}"
 LOAD_NUMA_NODE="${LOAD_NUMA_NODE:-}"
 : "${RUN_LABEL:?ERROR: RUN_LABEL is required (results directory name)}"
+# binary = ./qdrant/qdrant on the host, docker = $QDRANT_DOCKER_IMAGE.
+SERVER_RUNTIME="${SERVER_RUNTIME:-binary}"
+QDRANT_DOCKER_IMAGE="${QDRANT_DOCKER_IMAGE:-}"
+# Hardware sampler inside bench (k=<k>.hw.csv). Optional with
+# SERVER_RUNTIME=binary, always off with SERVER_RUNTIME=docker.
+HWMON="${HWMON:-true}"
 # Add optimizers_config only when this flag is enabled.
 USE_OPTIMIZERS_CONFIG="${QDRANT_USE_OPTIMIZERS_CONFIG:-false}"
 # Target number of segments for optimizers_config.default_segment_number.
@@ -48,16 +55,31 @@ IMPORT_BIN="$PERF_DIR/import/import"
 BENCH_BIN="$PERF_DIR/bench/bench"
 
 QDRANT_PID=""
+QDRANT_CONTAINER=""
 RUN_ROOT="$RESULTS_DIR/qdrant/$RUN_LABEL"
 LOGS_DIR="$RUN_ROOT/logs"
 
 cleanup() {
-  stop_pid "${QDRANT_PID:-}"
+  if [[ "$SERVER_RUNTIME" == "docker" ]]; then
+    stop_container "$QDRANT_CONTAINER" "$LOGS_DIR/qdrant"
+  else
+    stop_pid "${QDRANT_PID:-}"
+  fi
 }
 trap cleanup EXIT INT TERM
 
 # --- preflight --------------------------------------------------------------
-[[ -x "$QDRANT_BIN" ]] || { echo "ERROR: missing executable $QDRANT_BIN" >&2; exit 1; }
+check_server_runtime "$SERVER_RUNTIME"
+if [[ "$SERVER_RUNTIME" == "binary" ]]; then
+  [[ -x "$QDRANT_BIN" ]] || { echo "ERROR: missing executable $QDRANT_BIN" >&2; exit 1; }
+else
+  : "${QDRANT_DOCKER_IMAGE:?ERROR: QDRANT_DOCKER_IMAGE is required for SERVER_RUNTIME=docker}"
+fi
+check_hwmon "$HWMON"
+if [[ "$SERVER_RUNTIME" == "docker" && "$HWMON" == "true" ]]; then
+  log "hwmon disabled: not used with SERVER_RUNTIME=docker"
+  HWMON=false
+fi
 [[ -x "$IMPORT_BIN" ]] || { echo "ERROR: missing executable $IMPORT_BIN" >&2; exit 1; }
 [[ -x "$BENCH_BIN"  ]] || { echo "ERROR: missing executable $BENCH_BIN"  >&2; exit 1; }
 [[ -f "$HDF5"       ]] || { echo "ERROR: HDF5 dataset not found at $HDF5" >&2; exit 1; }
@@ -73,15 +95,24 @@ if [[ "$USE_OPTIMIZERS_CONFIG" == "true" ]]; then
 fi
 
 # Resolve NUMA prefixes once. Arrays so the empty case = no prefix.
-read -ra NUMA_SERVER < <(numa_prefix "$SERVER_NUMA_NODE")
+if [[ "$SERVER_RUNTIME" == "docker" ]]; then
+  NUMA_SERVER=()
+  read -ra NUMA_DOCKER < <(numa_docker_args "$SERVER_NUMA_NODE")
+  [[ ${#NUMA_DOCKER[@]} -gt 0 ]] && log "Qdrant container pinned to NUMA node $SERVER_NUMA_NODE"
+else
+  NUMA_DOCKER=()
+  read -ra NUMA_SERVER < <(numa_prefix "$SERVER_NUMA_NODE")
+fi
 read -ra NUMA_LOAD   < <(numa_prefix "$LOAD_NUMA_NODE")
 [[ ${#NUMA_SERVER[@]} -gt 0 ]] && log "Qdrant pinned to NUMA node $SERVER_NUMA_NODE"
 [[ ${#NUMA_LOAD[@]}   -gt 0 ]] && log "Bench/import pinned to NUMA node $LOAD_NUMA_NODE"
 
 # --- 1. clean ---------------------------------------------------------------
 log "Results: $RUN_ROOT"
-log "Cleaning $QDRANT_DIR (keeping only 'qdrant' binary)"
-clean_dir "$QDRANT_DIR" "qdrant"
+if [[ "$SERVER_RUNTIME" == "binary" ]]; then
+  log "Cleaning $QDRANT_DIR (keeping only 'qdrant' binary)"
+  clean_dir "$QDRANT_DIR" "qdrant"
+fi
 
 # Drop leftovers from a previous run with the same RUN_LABEL so stale
 # k=*.log files never mix with fresh ones.
@@ -99,18 +130,33 @@ SERVER_NUMA_NODE=$SERVER_NUMA_NODE
 LOAD_NUMA_NODE=$LOAD_NUMA_NODE
 QDRANT_USE_OPTIMIZERS_CONFIG=$USE_OPTIMIZERS_CONFIG
 QDRANT_DEFAULT_SEGMENT_NUMBER=$DEFAULT_SEGMENT_NUMBER
+SERVER_RUNTIME=$SERVER_RUNTIME
+HWMON=$HWMON
+QDRANT_DOCKER_IMAGE=$([[ "$SERVER_RUNTIME" == "docker" ]] && echo "$QDRANT_DOCKER_IMAGE" || true)
 EOF
 
 # --- 2. start Qdrant --------------------------------------------------------
-log "Starting Qdrant from $QDRANT_DIR"
-(
-  cd "$QDRANT_DIR"
-  "${NUMA_SERVER[@]}" ./qdrant \
-    >"$LOGS_DIR/qdrant.stdout" 2>"$LOGS_DIR/qdrant.stderr" &
-  echo $! >"$LOGS_DIR/qdrant.pid"
-)
-QDRANT_PID="$(cat "$LOGS_DIR/qdrant.pid")"
-log "Qdrant pid=$QDRANT_PID"
+if [[ "$SERVER_RUNTIME" == "docker" ]]; then
+  log "Starting Qdrant container from $QDRANT_DOCKER_IMAGE"
+  QDRANT_CONTAINER="vdb-bench-qdrant"
+  # Drop a container left behind by an interrupted run.
+  docker rm -f "$QDRANT_CONTAINER" >/dev/null 2>&1 || true
+  docker run -d --name "$QDRANT_CONTAINER" \
+    "${NUMA_DOCKER[@]}" \
+    -p 6333:6333 -p 6334:6334 \
+    "$QDRANT_DOCKER_IMAGE" >/dev/null
+  log "Qdrant container=$QDRANT_CONTAINER"
+else
+  log "Starting Qdrant from $QDRANT_DIR"
+  (
+    cd "$QDRANT_DIR"
+    "${NUMA_SERVER[@]}" ./qdrant \
+      >"$LOGS_DIR/qdrant.stdout" 2>"$LOGS_DIR/qdrant.stderr" &
+    echo $! >"$LOGS_DIR/qdrant.pid"
+  )
+  QDRANT_PID="$(cat "$LOGS_DIR/qdrant.pid")"
+  log "Qdrant pid=$QDRANT_PID"
+fi
 
 # Qdrant's root returns version info on HTTP 200 once it's accepting connections.
 wait_for_http "$QDRANT_BASE_URL/readyz" "Qdrant HTTP" 60 || \
@@ -217,6 +263,13 @@ run_goose() {
     local k="${limits[$i]}"
     local ef="${ef_values[$i]}"
     local out_file="$out_dir/k=${k}.log"
+    # Empty HW_METRICS_PATH turns the sampler off in bench.
+    local hw_path=""
+    local hw_pid=""
+    if [[ "$HWMON" == "true" ]]; then
+      hw_path="$out_dir/k=${k}.hw.csv"
+      hw_pid="$QDRANT_PID"
+    fi
     log "Goose run: variant=$variant k=$k ef_search=$ef users=$USERS run_time=${RUN_TIME_SECONDS}s"
     BACKEND=qdrant \
     POOL_SOURCE=hdf5 \
@@ -230,8 +283,8 @@ run_goose() {
     QDRANT_COLLECTION="$QDRANT_COLLECTION" \
     USERS="$USERS" \
     RUN_TIME_SECONDS="$RUN_TIME_SECONDS" \
-    HW_METRICS_PATH="$out_dir/k=${k}.hw.csv" \
-    HW_SERVER_PID="$QDRANT_PID" \
+    HW_METRICS_PATH="$hw_path" \
+    HW_SERVER_PID="$hw_pid" \
       "${NUMA_LOAD[@]}" "$BENCH_BIN" --host "$GRPC_URL" --hatch-rate "$USERS" \
       2>&1 | tee "$out_file" || true
   done
