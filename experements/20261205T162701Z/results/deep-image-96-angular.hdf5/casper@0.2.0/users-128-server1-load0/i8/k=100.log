@@ -1,0 +1,354 @@
+Pool source: hdf5 (/root/vector-db-benchmark/deep-image-96-angular.hdf5, dataset=train), first size=100000
+Loaded vector pool: size=100000, dim=96
+Run config: backend=casper, user_start_offset=1000, users=128, run_time_seconds=90, search_limit=100, output_format=bin, hnsw_ef=Some(100), qdrant_url=http://localhost:6334, qdrant_collection=, casper_host=http://localhost, casper_http_port=7222, casper_collection=test_collection
+Initialized Casper HTTP client at http://localhost:7222 (collection=test_collection)
+Hardware sampler: path=/root/vector-db-benchmark/results/20261205T162701Z/casper/users-128-server1-load0/i8/k=100.hw.csv, interval_ms=1000, server_pid=46775
+Starting Goose load test...
+19:24:45 [INFO] Output verbosity level: INFO
+19:24:45 [INFO] Logfile verbosity level: WARN
+19:24:45 [INFO] users = 128
+19:24:45 [INFO] run_time = 90
+19:24:45 [INFO] hatch_rate = 128
+19:24:45 [INFO] iterations = 0
+19:24:45 [INFO] global host configured: http://localhost:7222
+19:24:45 [INFO] [scheduler]: allocating transactions and scenarios with RoundRobin scheduler
+19:24:45 [INFO] [scheduler]: initializing 128 user states...
+19:24:45 [INFO] entering GooseAttack phase: Increase
+19:24:45 [INFO] [controller]: Telnet listening on: 0.0.0.0:5116
+19:24:45 [INFO] [user 1]: launching user from vector_search
+19:24:45 [INFO] [controller]: WebSocket listening on: 0.0.0.0:5117
+19:24:45 [INFO] [user 2]: launching user from vector_search
+19:24:45 [INFO] [user 3]: launching user from vector_search
+19:24:45 [INFO] [user 4]: launching user from vector_search
+19:24:45 [INFO] [user 5]: launching user from vector_search
+19:24:45 [INFO] [user 6]: launching user from vector_search
+19:24:45 [INFO] [user 7]: launching user from vector_search
+19:24:45 [INFO] [user 8]: launching user from vector_search
+19:24:45 [INFO] [user 9]: launching user from vector_search
+19:24:45 [INFO] [user 10]: launching user from vector_search
+19:24:45 [INFO] [user 11]: launching user from vector_search
+19:24:45 [INFO] [user 12]: launching user from vector_search
+19:24:45 [INFO] [user 13]: launching user from vector_search
+19:24:45 [INFO] [user 14]: launching user from vector_search
+19:24:45 [INFO] [user 15]: launching user from vector_search
+19:24:45 [INFO] [user 16]: launching user from vector_search
+19:24:45 [INFO] [user 17]: launching user from vector_search
+19:24:45 [INFO] [user 18]: launching user from vector_search
+19:24:45 [INFO] [user 19]: launching user from vector_search
+19:24:45 [INFO] [user 20]: launching user from vector_search
+19:24:45 [INFO] [user 21]: launching user from vector_search
+19:24:45 [INFO] [user 22]: launching user from vector_search
+19:24:45 [INFO] [user 23]: launching user from vector_search
+19:24:45 [INFO] [user 24]: launching user from vector_search
+19:24:45 [INFO] [user 25]: launching user from vector_search
+19:24:45 [INFO] [user 26]: launching user from vector_search
+19:24:45 [INFO] [user 27]: launching user from vector_search
+19:24:45 [INFO] [user 28]: launching user from vector_search
+19:24:45 [INFO] [user 29]: launching user from vector_search
+19:24:45 [INFO] [user 30]: launching user from vector_search
+19:24:45 [INFO] [user 31]: launching user from vector_search
+19:24:45 [INFO] [user 32]: launching user from vector_search
+19:24:45 [INFO] [user 33]: launching user from vector_search
+19:24:45 [INFO] [user 34]: launching user from vector_search
+19:24:45 [INFO] [user 35]: launching user from vector_search
+19:24:45 [INFO] [user 36]: launching user from vector_search
+19:24:45 [INFO] [user 37]: launching user from vector_search
+19:24:45 [INFO] [user 38]: launching user from vector_search
+19:24:45 [INFO] [user 39]: launching user from vector_search
+19:24:45 [INFO] [user 40]: launching user from vector_search
+19:24:45 [INFO] [user 41]: launching user from vector_search
+19:24:45 [INFO] [user 42]: launching user from vector_search
+19:24:45 [INFO] [user 43]: launching user from vector_search
+19:24:46 [INFO] [user 44]: launching user from vector_search
+19:24:46 [INFO] [user 45]: launching user from vector_search
+19:24:46 [INFO] [user 46]: launching user from vector_search
+19:24:46 [INFO] [user 47]: launching user from vector_search
+19:24:46 [INFO] [user 48]: launching user from vector_search
+19:24:46 [INFO] [user 49]: launching user from vector_search
+19:24:46 [INFO] [user 50]: launching user from vector_search
+19:24:46 [INFO] [user 51]: launching user from vector_search
+19:24:46 [INFO] [user 52]: launching user from vector_search
+19:24:46 [INFO] [user 53]: launching user from vector_search
+19:24:46 [INFO] [user 54]: launching user from vector_search
+19:24:46 [INFO] [user 55]: launching user from vector_search
+19:24:46 [INFO] [user 56]: launching user from vector_search
+19:24:46 [INFO] [user 57]: launching user from vector_search
+19:24:46 [INFO] [user 58]: launching user from vector_search
+19:24:46 [INFO] [user 59]: launching user from vector_search
+19:24:46 [INFO] [user 60]: launching user from vector_search
+19:24:46 [INFO] [user 61]: launching user from vector_search
+19:24:46 [INFO] [user 62]: launching user from vector_search
+19:24:46 [INFO] [user 63]: launching user from vector_search
+19:24:46 [INFO] [user 64]: launching user from vector_search
+19:24:46 [INFO] [user 65]: launching user from vector_search
+19:24:46 [INFO] [user 66]: launching user from vector_search
+19:24:46 [INFO] [user 67]: launching user from vector_search
+19:24:46 [INFO] [user 68]: launching user from vector_search
+19:24:46 [INFO] [user 69]: launching user from vector_search
+19:24:46 [INFO] [user 70]: launching user from vector_search
+19:24:46 [INFO] [user 71]: launching user from vector_search
+19:24:46 [INFO] [user 72]: launching user from vector_search
+19:24:46 [INFO] [user 73]: launching user from vector_search
+19:24:46 [INFO] [user 74]: launching user from vector_search
+19:24:46 [INFO] [user 75]: launching user from vector_search
+19:24:46 [INFO] [user 76]: launching user from vector_search
+19:24:46 [INFO] [user 77]: launching user from vector_search
+19:24:46 [INFO] [user 78]: launching user from vector_search
+19:24:46 [INFO] [user 79]: launching user from vector_search
+19:24:46 [INFO] [user 80]: launching user from vector_search
+19:24:46 [INFO] [user 81]: launching user from vector_search
+19:24:46 [INFO] [user 82]: launching user from vector_search
+19:24:46 [INFO] [user 83]: launching user from vector_search
+19:24:46 [INFO] [user 84]: launching user from vector_search
+19:24:46 [INFO] [user 85]: launching user from vector_search
+19:24:46 [INFO] [user 86]: launching user from vector_search
+19:24:46 [INFO] [user 87]: launching user from vector_search
+19:24:46 [INFO] [user 88]: launching user from vector_search
+19:24:46 [INFO] [user 89]: launching user from vector_search
+19:24:46 [INFO] [user 90]: launching user from vector_search
+19:24:46 [INFO] [user 91]: launching user from vector_search
+19:24:46 [INFO] [user 92]: launching user from vector_search
+19:24:46 [INFO] [user 93]: launching user from vector_search
+19:24:46 [INFO] [user 94]: launching user from vector_search
+19:24:46 [INFO] [user 95]: launching user from vector_search
+19:24:46 [INFO] [user 96]: launching user from vector_search
+19:24:46 [INFO] [user 97]: launching user from vector_search
+19:24:46 [INFO] [user 98]: launching user from vector_search
+19:24:46 [INFO] [user 99]: launching user from vector_search
+19:24:46 [INFO] [user 100]: launching user from vector_search
+19:24:46 [INFO] [user 101]: launching user from vector_search
+19:24:46 [INFO] [user 102]: launching user from vector_search
+19:24:46 [INFO] [user 103]: launching user from vector_search
+19:24:46 [INFO] [user 104]: launching user from vector_search
+19:24:46 [INFO] [user 105]: launching user from vector_search
+19:24:46 [INFO] [user 106]: launching user from vector_search
+19:24:46 [INFO] [user 107]: launching user from vector_search
+19:24:46 [INFO] [user 108]: launching user from vector_search
+19:24:46 [INFO] [user 109]: launching user from vector_search
+19:24:46 [INFO] [user 110]: launching user from vector_search
+19:24:46 [INFO] [user 111]: launching user from vector_search
+19:24:46 [INFO] [user 112]: launching user from vector_search
+19:24:46 [INFO] [user 113]: launching user from vector_search
+19:24:46 [INFO] [user 114]: launching user from vector_search
+19:24:46 [INFO] [user 115]: launching user from vector_search
+19:24:46 [INFO] [user 116]: launching user from vector_search
+19:24:46 [INFO] [user 117]: launching user from vector_search
+19:24:46 [INFO] [user 118]: launching user from vector_search
+19:24:46 [INFO] [user 119]: launching user from vector_search
+19:24:46 [INFO] [user 120]: launching user from vector_search
+19:24:46 [INFO] [user 121]: launching user from vector_search
+19:24:46 [INFO] [user 122]: launching user from vector_search
+19:24:46 [INFO] [user 123]: launching user from vector_search
+19:24:46 [INFO] [user 124]: launching user from vector_search
+19:24:46 [INFO] [user 125]: launching user from vector_search
+19:24:46 [INFO] [user 126]: launching user from vector_search
+19:24:46 [INFO] [user 127]: launching user from vector_search
+19:24:46 [INFO] [user 128]: launching user from vector_search
+19:24:46 [INFO] printing running metrics after 1 seconds...
+
+ === PER SCENARIO METRICS ===
+ ------------------------------------------------------------------------------
+ Name                     |  # users |  # times run | scenarios/s | iterations
+ ------------------------------------------------------------------------------
+ 1: vector_search         |      127 |       124978 |      124978 |     984.08
+ ------------------------------------------------------------------------------
+ Name                     |    Avg (ms) |        Min |         Max |     Median
+ ------------------------------------------------------------------------------
+   1: vector_search       |        0.00 |          0 |           4 |          0
+
+ === PER TRANSACTION METRICS ===
+ ------------------------------------------------------------------------------
+ Name                     |   # times run |        # fails |  trans/s |  fail/s
+ ------------------------------------------------------------------------------
+ 1: vector_search        
+   1:                     |       124,978 |         0 (0%) |   124978 |    0.00
+ ------------------------------------------------------------------------------
+ Name                     |    Avg (ms) |        Min |         Max |     Median
+ ------------------------------------------------------------------------------
+ 1: vector_search        
+   1:                     |        0.00 |          0 |           4 |          0
+ ------------------------------------------------------------------------------
+ Name                     |                                        Status codes 
+ ------------------------------------------------------------------------------
+ -------------------------+----------------------------------------------------
+ Aggregated               |                                                     
+
+All 128 users hatched, resetting metrics (disable with --no-reset-metrics).
+
+19:24:46 [INFO] entering GooseAttack phase: Maintain
+19:26:16 [INFO] entering GooseAttack phase: Decrease
+19:26:16 [INFO] [user 125]: exiting from vector_search
+19:26:16 [INFO] [user 92]: exiting from vector_search
+19:26:16 [INFO] [user 118]: exiting from vector_search
+19:26:16 [INFO] [user 111]: exiting from vector_search
+19:26:16 [INFO] [user 102]: exiting from vector_search
+19:26:16 [INFO] [user 45]: exiting from vector_search
+19:26:16 [INFO] [user 32]: exiting from vector_search
+19:26:16 [INFO] [user 98]: exiting from vector_search
+19:26:16 [INFO] [user 71]: exiting from vector_search
+19:26:16 [INFO] [user 99]: exiting from vector_search
+19:26:16 [INFO] [user 11]: exiting from vector_search
+19:26:16 [INFO] [user 104]: exiting from vector_search
+19:26:16 [INFO] [user 76]: exiting from vector_search
+19:26:16 [INFO] [user 16]: exiting from vector_search
+19:26:16 [INFO] [user 83]: exiting from vector_search
+19:26:16 [INFO] [user 112]: exiting from vector_search
+19:26:16 [INFO] [user 66]: exiting from vector_search
+19:26:16 [INFO] [user 81]: exiting from vector_search
+19:26:16 [INFO] [user 123]: exiting from vector_search
+19:26:16 [INFO] [user 26]: exiting from vector_search
+19:26:16 [INFO] [user 96]: exiting from vector_search
+19:26:16 [INFO] [user 50]: exiting from vector_search
+19:26:16 [INFO] [user 77]: exiting from vector_search
+19:26:16 [INFO] [user 117]: exiting from vector_search
+19:26:16 [INFO] [user 54]: exiting from vector_search
+19:26:16 [INFO] [user 107]: exiting from vector_search
+19:26:16 [INFO] [user 4]: exiting from vector_search
+19:26:16 [INFO] [user 72]: exiting from vector_search
+19:26:16 [INFO] [user 93]: exiting from vector_search
+19:26:16 [INFO] [user 46]: exiting from vector_search
+19:26:16 [INFO] [user 120]: exiting from vector_search
+19:26:16 [INFO] [user 19]: exiting from vector_search
+19:26:16 [INFO] [user 103]: exiting from vector_search
+19:26:16 [INFO] [user 58]: exiting from vector_search
+19:26:16 [INFO] [user 10]: exiting from vector_search
+19:26:16 [INFO] [user 95]: exiting from vector_search
+19:26:16 [INFO] [user 41]: exiting from vector_search
+19:26:16 [INFO] [user 17]: exiting from vector_search
+19:26:16 [INFO] [user 23]: exiting from vector_search
+19:26:16 [INFO] [user 115]: exiting from vector_search
+19:26:16 [INFO] [user 13]: exiting from vector_search
+19:26:16 [INFO] [user 1]: exiting from vector_search
+19:26:16 [INFO] [user 60]: exiting from vector_search
+19:26:16 [INFO] [user 114]: exiting from vector_search
+19:26:16 [INFO] [user 36]: exiting from vector_search
+19:26:16 [INFO] [user 78]: exiting from vector_search
+19:26:16 [INFO] [user 24]: exiting from vector_search
+19:26:16 [INFO] [user 80]: exiting from vector_search
+19:26:16 [INFO] [user 84]: exiting from vector_search
+19:26:16 [INFO] [user 43]: exiting from vector_search
+19:26:16 [INFO] [user 73]: exiting from vector_search
+19:26:16 [INFO] [user 15]: exiting from vector_search
+19:26:16 [INFO] [user 126]: exiting from vector_search
+19:26:16 [INFO] [user 105]: exiting from vector_search
+19:26:16 [INFO] [user 127]: exiting from vector_search
+19:26:16 [INFO] [user 27]: exiting from vector_search
+19:26:16 [INFO] [user 108]: exiting from vector_search
+19:26:16 [INFO] [user 86]: exiting from vector_search
+19:26:16 [INFO] [user 61]: exiting from vector_search
+19:26:16 [INFO] [user 70]: exiting from vector_search
+19:26:16 [INFO] [user 59]: exiting from vector_search
+19:26:16 [INFO] [user 30]: exiting from vector_search
+19:26:16 [INFO] [user 124]: exiting from vector_search
+19:26:16 [INFO] [user 62]: exiting from vector_search
+19:26:16 [INFO] [user 47]: exiting from vector_search
+19:26:16 [INFO] [user 21]: exiting from vector_search
+19:26:16 [INFO] [user 39]: exiting from vector_search
+19:26:16 [INFO] [user 94]: exiting from vector_search
+19:26:16 [INFO] [user 6]: exiting from vector_search
+19:26:16 [INFO] [user 25]: exiting from vector_search
+19:26:16 [INFO] [user 65]: exiting from vector_search
+19:26:16 [INFO] [user 37]: exiting from vector_search
+19:26:16 [INFO] [user 110]: exiting from vector_search
+19:26:16 [INFO] [user 56]: exiting from vector_search
+19:26:16 [INFO] [user 100]: exiting from vector_search
+19:26:16 [INFO] [user 88]: exiting from vector_search
+19:26:16 [INFO] [user 101]: exiting from vector_search
+19:26:16 [INFO] [user 3]: exiting from vector_search
+19:26:16 [INFO] [user 90]: exiting from vector_search
+19:26:16 [INFO] [user 91]: exiting from vector_search
+19:26:16 [INFO] [user 109]: exiting from vector_search
+19:26:16 [INFO] [user 12]: exiting from vector_search
+19:26:16 [INFO] [user 51]: exiting from vector_search
+19:26:16 [INFO] [user 85]: exiting from vector_search
+19:26:16 [INFO] [user 35]: exiting from vector_search
+19:26:16 [INFO] [user 18]: exiting from vector_search
+19:26:16 [INFO] [user 38]: exiting from vector_search
+19:26:16 [INFO] [user 113]: exiting from vector_search
+19:26:16 [INFO] [user 29]: exiting from vector_search
+19:26:16 [INFO] [user 82]: exiting from vector_search
+19:26:16 [INFO] [user 53]: exiting from vector_search
+19:26:16 [INFO] [user 28]: exiting from vector_search
+19:26:16 [INFO] [user 122]: exiting from vector_search
+19:26:16 [INFO] [user 68]: exiting from vector_search
+19:26:16 [INFO] [user 8]: exiting from vector_search
+19:26:16 [INFO] [user 97]: exiting from vector_search
+19:26:16 [INFO] [user 42]: exiting from vector_search
+19:26:16 [INFO] [user 34]: exiting from vector_search
+19:26:16 [INFO] [user 20]: exiting from vector_search
+19:26:16 [INFO] [user 44]: exiting from vector_search
+19:26:16 [INFO] [user 64]: exiting from vector_search
+19:26:16 [INFO] [user 67]: exiting from vector_search
+19:26:16 [INFO] [user 121]: exiting from vector_search
+19:26:16 [INFO] [user 14]: exiting from vector_search
+19:26:16 [INFO] [user 57]: exiting from vector_search
+19:26:16 [INFO] [user 116]: exiting from vector_search
+19:26:16 [INFO] [user 75]: exiting from vector_search
+19:26:16 [INFO] [user 48]: exiting from vector_search
+19:26:16 [INFO] [user 69]: exiting from vector_search
+19:26:16 [INFO] [user 87]: exiting from vector_search
+19:26:16 [INFO] [user 5]: exiting from vector_search
+19:26:16 [INFO] [user 7]: exiting from vector_search
+19:26:16 [INFO] [user 55]: exiting from vector_search
+19:26:16 [INFO] [user 2]: exiting from vector_search
+19:26:16 [INFO] [user 79]: exiting from vector_search
+19:26:16 [INFO] [user 40]: exiting from vector_search
+19:26:16 [INFO] [user 89]: exiting from vector_search
+19:26:16 [INFO] [user 128]: exiting from vector_search
+19:26:16 [INFO] [user 31]: exiting from vector_search
+19:26:16 [INFO] [user 74]: exiting from vector_search
+19:26:16 [INFO] [user 52]: exiting from vector_search
+19:26:16 [INFO] [user 106]: exiting from vector_search
+19:26:16 [INFO] [user 22]: exiting from vector_search
+19:26:16 [INFO] [user 119]: exiting from vector_search
+19:26:16 [INFO] [user 63]: exiting from vector_search
+19:26:16 [INFO] [user 49]: exiting from vector_search
+19:26:16 [INFO] [user 9]: exiting from vector_search
+19:26:16 [INFO] [user 33]: exiting from vector_search
+19:26:16 [INFO] entering GooseAttack phase: Shutdown
+19:26:16 [INFO] printing final metrics after 90 seconds...
+
+ === PER SCENARIO METRICS ===
+ ------------------------------------------------------------------------------
+ Name                     |  # users |  # times run | scenarios/s | iterations
+ ------------------------------------------------------------------------------
+ 1: vector_search         |      128 |     18073526 |      200817 |     141199
+ ------------------------------------------------------------------------------
+ Name                     |    Avg (ms) |        Min |         Max |     Median
+ ------------------------------------------------------------------------------
+   1: vector_search       |        0.01 |          0 |           6 |          0
+
+ === PER TRANSACTION METRICS ===
+ ------------------------------------------------------------------------------
+ Name                     |   # times run |        # fails |  trans/s |  fail/s
+ ------------------------------------------------------------------------------
+ 1: vector_search        
+   1:                     |    18,073,654 |         0 (0%) |   200818 |    0.00
+ ------------------------------------------------------------------------------
+ Name                     |    Avg (ms) |        Min |         Max |     Median
+ ------------------------------------------------------------------------------
+ 1: vector_search        
+   1:                     |        0.01 |          1 |           6 |          1
+ ------------------------------------------------------------------------------
+ Slowest page load within specified percentile of requests (in ms):
+ ------------------------------------------------------------------------------
+ Name                     |    50% |    75% |    98% |    99% |  99.9% | 99.99%
+ ------------------------------------------------------------------------------
+ ------------------------------------------------------------------------------
+ Name                     |                                        Status codes 
+ ------------------------------------------------------------------------------
+ -------------------------+----------------------------------------------------
+ Aggregated               |                                                     
+
+ === OVERVIEW ===
+ ------------------------------------------------------------------------------
+ Action       Started               Stopped             Elapsed    Users
+ ------------------------------------------------------------------------------
+ Increasing:  2026-12-05 22:24:45 - 2026-12-05 22:24:46 (00:00:01, 0 -> 128)
+ Maintaining: 2026-12-05 22:24:46 - 2026-12-05 22:26:16 (00:01:30, 128)
+ Decreasing:  2026-12-05 22:26:16 - 2026-12-05 22:26:16 (00:00:00, 0 <- 128)
+
+ Target host: http://localhost:7222/
+ goose v0.18.1
+ ------------------------------------------------------------------------------
+All Goose load tests finished.

@@ -1,0 +1,13 @@
+Importing vectors from file: /root/vector-db-benchmark/deep-image-96-angular.hdf5
+Input format: Hdf5
+Dataset: train
+Server URL: http://localhost:7222
+Collection: test_collection
+Backend: Casper
+
+File info:
+  Dimension: 96
+  Documents: 9990000
+
+
+Import finished. Processed documents: 9990000

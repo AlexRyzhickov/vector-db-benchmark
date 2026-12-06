@@ -1,0 +1,162 @@
+Pool source: hdf5 (/root/vector-db-benchmark/deep-image-96-angular.hdf5, dataset=train), first size=100000
+Loaded vector pool: size=100000, dim=96
+Run config: backend=qdrant, user_start_offset=1000, users=32, run_time_seconds=90, search_limit=100000, output_format=bin, hnsw_ef=Some(100000), qdrant_url=http://localhost:6334, qdrant_collection=test_collection, casper_host=http://localhost, casper_http_port=7222, casper_collection=
+Initialized Qdrant gRPC client at http://localhost:6334
+Hardware sampler: path=/root/vector-db-benchmark/results/20261205T162701Z/qdrant/users-32-server1-load0-segments-1/f32/k=100000.hw.csv, interval_ms=1000, server_pid=198193
+Starting Goose load test...
+01:09:06 [INFO] Output verbosity level: INFO
+01:09:06 [INFO] Logfile verbosity level: WARN
+01:09:06 [INFO] users = 32
+01:09:06 [INFO] run_time = 90
+01:09:06 [INFO] hatch_rate = 32
+01:09:06 [INFO] iterations = 0
+01:09:06 [INFO] global host configured: http://localhost:6334
+01:09:06 [INFO] [scheduler]: allocating transactions and scenarios with RoundRobin scheduler
+01:09:06 [INFO] [scheduler]: initializing 32 user states...
+01:09:06 [INFO] entering GooseAttack phase: Increase
+01:09:06 [INFO] [controller]: Telnet listening on: 0.0.0.0:5116
+01:09:06 [INFO] [user 1]: launching user from vector_search
+01:09:06 [INFO] [controller]: WebSocket listening on: 0.0.0.0:5117
+01:09:06 [INFO] [user 2]: launching user from vector_search
+01:09:06 [INFO] [user 3]: launching user from vector_search
+01:09:06 [INFO] [user 4]: launching user from vector_search
+01:09:07 [INFO] [user 5]: launching user from vector_search
+01:09:07 [INFO] [user 6]: launching user from vector_search
+01:09:07 [INFO] [user 7]: launching user from vector_search
+01:09:07 [INFO] [user 8]: launching user from vector_search
+01:09:07 [INFO] [user 9]: launching user from vector_search
+01:09:07 [INFO] [user 10]: launching user from vector_search
+01:09:07 [INFO] [user 11]: launching user from vector_search
+01:09:07 [INFO] [user 12]: launching user from vector_search
+01:09:07 [INFO] [user 13]: launching user from vector_search
+01:09:07 [INFO] [user 14]: launching user from vector_search
+01:09:07 [INFO] [user 15]: launching user from vector_search
+01:09:07 [INFO] [user 16]: launching user from vector_search
+01:09:07 [INFO] [user 17]: launching user from vector_search
+01:09:07 [INFO] [user 18]: launching user from vector_search
+01:09:07 [INFO] [user 19]: launching user from vector_search
+01:09:07 [INFO] [user 20]: launching user from vector_search
+01:09:07 [INFO] [user 21]: launching user from vector_search
+01:09:07 [INFO] [user 22]: launching user from vector_search
+01:09:07 [INFO] [user 23]: launching user from vector_search
+01:09:07 [INFO] [user 24]: launching user from vector_search
+01:09:07 [INFO] [user 25]: launching user from vector_search
+01:09:07 [INFO] [user 26]: launching user from vector_search
+01:09:07 [INFO] [user 27]: launching user from vector_search
+01:09:07 [INFO] [user 28]: launching user from vector_search
+01:09:07 [INFO] [user 29]: launching user from vector_search
+01:09:07 [INFO] [user 30]: launching user from vector_search
+01:09:07 [INFO] [user 31]: launching user from vector_search
+01:09:07 [INFO] printing running metrics after 1 seconds...
+
+ === PER SCENARIO METRICS ===
+ ------------------------------------------------------------------------------
+ Name                     |  # users |  # times run | scenarios/s | iterations
+ ------------------------------------------------------------------------------
+ 1: vector_search         |       20 |           27 |       27.00 |       1.35
+ ------------------------------------------------------------------------------
+ Name                     |    Avg (ms) |        Min |         Max |     Median
+ ------------------------------------------------------------------------------
+   1: vector_search       |      438.70 |        356 |         561 |        410
+
+ === PER TRANSACTION METRICS ===
+ ------------------------------------------------------------------------------
+ Name                     |   # times run |        # fails |  trans/s |  fail/s
+ ------------------------------------------------------------------------------
+ 1: vector_search        
+   1:                     |            27 |         0 (0%) |    27.00 |    0.00
+ ------------------------------------------------------------------------------
+ Name                     |    Avg (ms) |        Min |         Max |     Median
+ ------------------------------------------------------------------------------
+ 1: vector_search        
+   1:                     |      438.70 |        356 |         561 |        410
+ ------------------------------------------------------------------------------
+ Name                     |                                        Status codes 
+ ------------------------------------------------------------------------------
+ -------------------------+----------------------------------------------------
+ Aggregated               |                                                     
+
+All 32 users hatched, resetting metrics (disable with --no-reset-metrics).
+
+01:09:07 [INFO] [user 32]: launching user from vector_search
+01:09:07 [INFO] entering GooseAttack phase: Maintain
+01:10:38 [INFO] entering GooseAttack phase: Decrease
+01:10:38 [INFO] [user 14]: exiting from vector_search
+01:10:38 [INFO] [user 21]: exiting from vector_search
+01:10:38 [INFO] [user 24]: exiting from vector_search
+01:10:38 [INFO] [user 5]: exiting from vector_search
+01:10:38 [INFO] [user 31]: exiting from vector_search
+01:10:38 [INFO] [user 1]: exiting from vector_search
+01:10:38 [INFO] [user 20]: exiting from vector_search
+01:10:38 [INFO] [user 30]: exiting from vector_search
+01:10:38 [INFO] [user 17]: exiting from vector_search
+01:10:38 [INFO] [user 26]: exiting from vector_search
+01:10:38 [INFO] [user 32]: exiting from vector_search
+01:10:38 [INFO] [user 8]: exiting from vector_search
+01:10:38 [INFO] [user 16]: exiting from vector_search
+01:10:38 [INFO] [user 2]: exiting from vector_search
+01:10:38 [INFO] [user 6]: exiting from vector_search
+01:10:38 [INFO] [user 23]: exiting from vector_search
+01:10:38 [INFO] [user 15]: exiting from vector_search
+01:10:38 [INFO] [user 27]: exiting from vector_search
+01:10:38 [INFO] [user 25]: exiting from vector_search
+01:10:38 [INFO] [user 22]: exiting from vector_search
+01:10:38 [INFO] [user 29]: exiting from vector_search
+01:10:38 [INFO] [user 9]: exiting from vector_search
+01:10:38 [INFO] [user 7]: exiting from vector_search
+01:10:38 [INFO] [user 4]: exiting from vector_search
+01:10:38 [INFO] [user 12]: exiting from vector_search
+01:10:38 [INFO] [user 3]: exiting from vector_search
+01:10:38 [INFO] [user 19]: exiting from vector_search
+01:10:38 [INFO] [user 10]: exiting from vector_search
+01:10:38 [INFO] [user 18]: exiting from vector_search
+01:10:38 [INFO] [user 13]: exiting from vector_search
+01:10:38 [INFO] [user 11]: exiting from vector_search
+01:10:38 [INFO] [user 28]: exiting from vector_search
+01:10:38 [INFO] entering GooseAttack phase: Shutdown
+01:10:38 [INFO] printing final metrics after 90 seconds...
+
+ === PER SCENARIO METRICS ===
+ ------------------------------------------------------------------------------
+ Name                     |  # users |  # times run | scenarios/s | iterations
+ ------------------------------------------------------------------------------
+ 1: vector_search         |       32 |         5219 |       57.99 |     163.09
+ ------------------------------------------------------------------------------
+ Name                     |    Avg (ms) |        Min |         Max |     Median
+ ------------------------------------------------------------------------------
+   1: vector_search       |      551.57 |        359 |         792 |        359
+
+ === PER TRANSACTION METRICS ===
+ ------------------------------------------------------------------------------
+ Name                     |   # times run |        # fails |  trans/s |  fail/s
+ ------------------------------------------------------------------------------
+ 1: vector_search        
+   1:                     |         5,251 |         0 (0%) |    58.34 |    0.00
+ ------------------------------------------------------------------------------
+ Name                     |    Avg (ms) |        Min |         Max |     Median
+ ------------------------------------------------------------------------------
+ 1: vector_search        
+   1:                     |      551.42 |        359 |         792 |        359
+ ------------------------------------------------------------------------------
+ Slowest page load within specified percentile of requests (in ms):
+ ------------------------------------------------------------------------------
+ Name                     |    50% |    75% |    98% |    99% |  99.9% | 99.99%
+ ------------------------------------------------------------------------------
+ ------------------------------------------------------------------------------
+ Name                     |                                        Status codes 
+ ------------------------------------------------------------------------------
+ -------------------------+----------------------------------------------------
+ Aggregated               |                                                     
+
+ === OVERVIEW ===
+ ------------------------------------------------------------------------------
+ Action       Started               Stopped             Elapsed    Users
+ ------------------------------------------------------------------------------
+ Increasing:  2026-12-06 04:09:06 - 2026-12-06 04:09:07 (00:00:01, 0 -> 32)
+ Maintaining: 2026-12-06 04:09:07 - 2026-12-06 04:10:38 (00:01:31, 32)
+ Decreasing:  2026-12-06 04:10:38 - 2026-12-06 04:10:38 (00:00:00, 0 <- 32)
+
+ Target host: http://localhost:6334/
+ goose v0.18.1
+ ------------------------------------------------------------------------------
+All Goose load tests finished.

@@ -1,0 +1,97 @@
+[2026-12-05T19:01:18Z INFO  casper::app] casper started version=0.2.0
+[2026-12-05T19:01:18Z INFO  casper::app] config sources=embedded
+[2026-12-05T19:01:18Z INFO  casper::app] server http_port=7222 storage=./storage tls=false
+[2026-12-05T19:01:18Z INFO  casper::app] cluster role=standalone
+[2026-12-05T19:01:18Z INFO  casper::app] snapshots allowed=true compaction allowed=true
+[2026-12-05T19:01:18Z INFO  casper::app] auth write_key=unset read_only_key=unset jwt_rbac=false rest_tls=false
+[2026-12-05T19:01:18Z INFO  casper::cluster::startup] cluster role: standalone
+[2026-12-05T19:01:18Z INFO  casper::app] rest: TLS disabled
+[2026-12-05T19:01:18Z INFO  actix_server::builder] starting 64 workers
+[2026-12-05T19:01:18Z INFO  actix_server::server] Tokio runtime found; starting in existing Tokio runtime
+[2026-12-05T19:01:18Z INFO  actix_server::server] starting service: "actix-web-service-127.0.0.1:7222", workers: 64, listening on: 127.0.0.1:7222
+[2026-12-05T19:01:18Z INFO  casper::collection::applier] applier: started for 'test_collection', snapshots allowed=true, compaction allowed=true, on thread 'tokio-runtime-worker'
+[2026-12-05T19:05:04Z INFO  casper::services::collection] indexing started for collection 'test_collection' (index ca298ea2-871d-45b6-9906-7b208ca6cbca)
+[2026-12-05T19:07:24Z INFO  casper::services::collection] replay_wal_tail: seqs=[0..39024) collapse=1.273180897s apply=138.262521742s ops=9990000 total=139.535702639s
+[2026-12-05T19:07:28Z INFO  casper::services::collection] indexing finished for collection 'test_collection' in 143.693933049s
+[2026-12-05T19:07:29Z INFO  casper::collection::applier] applier: collection 'test_collection': its index's live ids equal its doc_map at seq 39024; it may be trimmed under
+[2026-12-05T19:07:30Z INFO  casper::collection::collection] trim: collection 'test_collection': the WAL starts at seq 39024, 39024 file(s) of [0, 39024) removed
+[2026-12-05T19:16:08Z INFO  casper::collection::applier] applier: started for 'test_collection', snapshots allowed=true, compaction allowed=true, on thread 'tokio-runtime-worker'
+[2026-12-05T19:20:37Z INFO  casper::services::collection] indexing started for collection 'test_collection' (index 827d441f-dd3a-47b2-b56a-49c50f2f8fd4)
+[2026-12-05T19:22:10Z INFO  casper::services::collection] replay_wal_tail: seqs=[0..39024) collapse=1.291832103s apply=91.451839658s ops=9990000 total=92.743671761s
+[2026-12-05T19:22:13Z INFO  casper::services::collection] indexing finished for collection 'test_collection' in 95.783689926s
+[2026-12-05T19:22:14Z INFO  casper::collection::applier] applier: collection 'test_collection': its index's live ids equal its doc_map at seq 39024; it may be trimmed under
+[2026-12-05T19:22:15Z INFO  casper::collection::collection] trim: collection 'test_collection': the WAL starts at seq 39024, 39024 file(s) of [0, 39024) removed
+[2026-12-05T19:30:51Z INFO  casper::app] stop: SIGTERM — stopping within 25 s
+[2026-12-05T19:30:51Z INFO  casper::shutdown] stop: step 1: stop being chosen
+[2026-12-05T19:30:51Z INFO  casper::shutdown] stop: step 1: stop being chosen took 0 ms
+[2026-12-05T19:30:51Z INFO  casper::shutdown] stop: step 3: transfers
+[2026-12-05T19:30:51Z INFO  casper::shutdown] stop: step 3: transfers took 0 ms
+[2026-12-05T19:30:51Z INFO  casper::shutdown] stop: step 4: REST and background work
+[2026-12-05T19:30:51Z INFO  casper::collection::applier] applier: 'test_collection' stops at seq 39024; the next start replays from the set
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::worker] shutting down idle worker
+[2026-12-05T19:30:51Z INFO  actix_server::accept] accept thread stopped
+[2026-12-05T19:30:51Z INFO  casper::shutdown] stop: step 4: REST and background work took 8 ms
+[2026-12-05T19:30:51Z INFO  casper::shutdown] stop: stopped
