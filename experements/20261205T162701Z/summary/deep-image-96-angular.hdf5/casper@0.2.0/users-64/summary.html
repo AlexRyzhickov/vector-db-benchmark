@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Casper, 5 Dec 2026</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #1e1e1e;
+      --fg: #e6e6e6;
+      --fg-2: rgba(230, 230, 230, 0.74);
+      --line: rgba(230, 230, 230, 0.12);
+      --fill: rgba(230, 230, 230, 0.05);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    main { max-width: 1080px; margin: 0 auto; padding: 28px 24px 48px; }
+    h1 { font-size: 24px; font-weight: 600; margin: 0 0 6px; }
+    h2 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+    p { margin: 0; }
+    .muted { color: var(--fg-2); }
+    a { color: #6b9cff; }
+    table { width: 100%; border-collapse: collapse; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    th, td { padding: 7px 10px; text-align: right; font-variant-numeric: tabular-nums; }
+    th:first-child, td:first-child { text-align: left; }
+    table.ratio th, table.ratio td { text-align: right; }
+    th { font-weight: 600; font-size: 12px; color: var(--fg-2); border-bottom: 1px solid var(--line); }
+    tr:nth-child(even) td { background: var(--fill); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Casper, 5 Dec 2026</h1>
+  <p class="muted">Goose final metrics after a 90 s maintain phase, 64 users, 0 failures. Casper 0.2.0, dataset deep-image-96-angular (96 dimensions). Host is 2 × AMD EPYC 9374F (32 cores per socket, 128 threads). Source: <a href="../../../../results/deep-image-96-angular.hdf5/casper@0.2.0/users-64">this directory</a>, 22:06–22:29 local time (UTC+5). RPS and latency are Goose transaction stats for the maintain phase. Avg under 1 ms is rounded to 0.00 by Goose; percentile columns in the logs were empty. CPU is the host-wide average (0–100) across 128 threads on 2 × AMD EPYC 9374F, including the load generator. RSS is Casper resident memory.</p>
+
+  <h2 style="margin-top:22px">Throughput, latency, and host load</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Quant</th><th>k</th><th>RPS</th><th>Requests</th><th>Avg ms</th><th>Median ms</th><th>Max ms</th><th>CPU mean</th><th>CPU max</th><th>RSS</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>f32</td><td>10</td><td>254 389</td><td>22 894 997</td><td>0.00</td><td>1</td><td>22</td><td>39.0%</td><td>40.7%</td><td>8.55 GiB</td></tr>
+      <tr><td>f32</td><td>100</td><td>121 420</td><td>10 927 838</td><td>0.00</td><td>1</td><td>19</td><td>47.3%</td><td>48.3%</td><td>8.55 GiB</td></tr>
+      <tr><td>f32</td><td>1 000</td><td>19 968</td><td>1 797 160</td><td>2.71</td><td>3</td><td>18</td><td>49.3%</td><td>50.0%</td><td>8.56 GiB</td></tr>
+      <tr><td>f32</td><td>10 000</td><td>2 551</td><td>229 620</td><td>24.6</td><td>24</td><td>76</td><td>49.8%</td><td>50.1%</td><td>8.60 GiB</td></tr>
+      <tr><td>f32</td><td>100 000</td><td>301.70</td><td>27 153</td><td>213</td><td>210</td><td>437</td><td>49.9%</td><td>50.2%</td><td>9.19 GiB</td></tr>
+      <tr><td>i8</td><td>10</td><td>230 061</td><td>20 705 462</td><td>0.00</td><td>1</td><td>20</td><td>37.7%</td><td>39.2%</td><td>6.54 GiB</td></tr>
+      <tr><td>i8</td><td>100</td><td>164 949</td><td>14 845 453</td><td>0.00</td><td>1</td><td>19</td><td>45.8%</td><td>46.9%</td><td>6.54 GiB</td></tr>
+      <tr><td>i8</td><td>1 000</td><td>28 511</td><td>2 565 963</td><td>1.76</td><td>2</td><td>13</td><td>48.8%</td><td>49.9%</td><td>6.54 GiB</td></tr>
+      <tr><td>i8</td><td>10 000</td><td>3 665</td><td>329 846</td><td>17.0</td><td>17</td><td>36</td><td>49.8%</td><td>50.1%</td><td>6.51 GiB</td></tr>
+      <tr><td>i8</td><td>100 000</td><td>384.88</td><td>34 639</td><td>166</td><td>160</td><td>317</td><td>49.9%</td><td>50.2%</td><td>6.60 GiB</td></tr>
+    </tbody>
+  </table>
+
+  <h2 style="margin-top:24px">i8 / f32 RPS</h2>
+  <table class="ratio">
+    <thead>
+      <tr><th>k</th><th>i8 / f32 RPS</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>10</td><td>0.90×</td></tr>
+      <tr><td>100</td><td>1.36×</td></tr>
+      <tr><td>1 000</td><td>1.43×</td></tr>
+      <tr><td>10 000</td><td>1.44×</td></tr>
+      <tr><td>100 000</td><td>1.28×</td></tr>
+    </tbody>
+  </table>
+
+  <h2 style="margin-top:24px">Per thread</h2>
+  <table>
+    <thead>
+      <tr><th>Quant</th><th>k</th><th>Thread min</th><th>Thread p50</th><th>Thread p90</th><th>Thread max</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>f32</td><td>10</td><td>18.8%</td><td>39.9%</td><td>49.9%</td><td>55.3%</td></tr>
+      <tr><td>f32</td><td>100</td><td>11.0%</td><td>51.4%</td><td>72.4%</td><td>77.5%</td></tr>
+      <tr><td>f32</td><td>1 000</td><td>7.3%</td><td>51.2%</td><td>83.9%</td><td>92.2%</td></tr>
+      <tr><td>f32</td><td>10 000</td><td>10.7%</td><td>49.7%</td><td>76.6%</td><td>95.8%</td></tr>
+      <tr><td>f32</td><td>100 000</td><td>21.3%</td><td>49.8%</td><td>67.2%</td><td>80.5%</td></tr>
+      <tr><td>i8</td><td>10</td><td>23.6%</td><td>38.1%</td><td>46.5%</td><td>54.4%</td></tr>
+      <tr><td>i8</td><td>100</td><td>12.9%</td><td>45.4%</td><td>66.8%</td><td>71.9%</td></tr>
+      <tr><td>i8</td><td>1 000</td><td>15.4%</td><td>50.4%</td><td>73.9%</td><td>84.1%</td></tr>
+      <tr><td>i8</td><td>10 000</td><td>13.8%</td><td>50.1%</td><td>74.4%</td><td>85.9%</td></tr>
+      <tr><td>i8</td><td>100 000</td><td>17.2%</td><td>49.7%</td><td>71.2%</td><td>83.5%</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>
