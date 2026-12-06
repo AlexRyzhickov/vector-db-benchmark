@@ -6,9 +6,15 @@
 //! per-thread means. p50 and p90 are inclusive linear quantiles (Hyndman-Fan
 //! type 7, the same definition as `numpy.percentile`).
 //!
+//! CPU mean / max come from machine-wide `cpu_total`, and the thread stats
+//! cover every `cpu_N`. Pass `--server-node` to count those stats only on the
+//! server NUMA node named in the directory (`server1` in
+//! `users-128-server1-load0` is cpus 32–63 and 96–127). The load-generator
+//! node is left out. Node 0 is 0–31 and 64–95.
+//!
 //! ```text
 //! rustc --edition 2021 experements/utils/stats.rs -o /tmp/stats
-//! /tmp/stats [results_dir] [summary.md]
+//! /tmp/stats [--server-node] [results_dir] [summary.md]
 //! ```
 //!
 //! `summary.md` is optional. When it is passed, the two tables in it are
@@ -41,17 +47,18 @@ struct Goose {
 struct Hw {
     samples: usize,
     threads: usize,
-    /// Mean of `cpu_total`.
+    /// Mean CPU of the in-scope threads. Machine-wide `cpu_total` when the server is not pinned; the server NUMA node when it is.
     cpu_mean: f64,
-    /// Max of `cpu_total`.
+    /// Max over samples of that same in-scope mean.
     cpu_max: f64,
     rss_gib: f64,
     thread_min: f64,
     thread_p50: f64,
     thread_p90: f64,
     thread_max: f64,
-    /// Mean of the thread means on NUMA node 0 (cpus 0–31 and 64–95). `None` unless there are 128 threads.
+    /// Mean of the thread means on NUMA node 0 (cpus 0–31 and 64–95). `None` when the server is pinned to the other node, or the CSV is not 128 threads.
     socket0: Option<f64>,
+    /// Mean of the thread means on NUMA node 1 (cpus 32–63 and 96–127). `None` when the server is pinned to the other node, or the CSV is not 128 threads.
     socket1: Option<f64>,
     /// Median of physical-core means. Core `i` is threads `i` and `i + n/2`.
     core_p50: Option<f64>,
@@ -88,10 +95,21 @@ struct Published {
 }
 
 fn main() -> ExitCode {
-    let mut args = env::args().skip(1);
-    let results = args.next().unwrap_or_else(|| DEFAULT_RESULTS.to_string());
-    let summary = args.next();
-    match compute(&results, summary.as_deref()) {
+    let mut server_node_scope = false;
+    let mut positionals = Vec::new();
+    for arg in env::args().skip(1) {
+        match arg.as_str() {
+            "--server-node" => server_node_scope = true,
+            other if other.starts_with('-') => {
+                eprintln!("error: unknown flag {other}");
+                return ExitCode::from(2);
+            }
+            _ => positionals.push(arg),
+        }
+    }
+    let results = positionals.first().cloned().unwrap_or_else(|| DEFAULT_RESULTS.to_string());
+    let summary = positionals.get(1).cloned();
+    match compute(&results, summary.as_deref(), server_node_scope) {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(1),
         Err(err) => {
@@ -102,13 +120,26 @@ fn main() -> ExitCode {
 }
 
 /// Returns `Ok(true)` when there is nothing to flag.
-fn compute(results: &str, summary: Option<&str>) -> Result<bool, String> {
-    let runs = load_runs(Path::new(results))?;
+fn compute(results: &str, summary: Option<&str>, server_node_scope: bool) -> Result<bool, String> {
+    let root = Path::new(results);
+    let server_node = if server_node_scope {
+        Some(server_node_from_path(root)?.ok_or_else(|| {
+            format!("--server-node set, but {} does not name a server NUMA node (expected serverN)", root.display())
+        })?)
+    } else {
+        None
+    };
+    let runs = load_runs(root, server_node)?;
     if runs.is_empty() {
         return Err(format!("no k=<k>.hw.csv under {results}"));
     }
 
+    let scope_threads = runs[0].hw.threads;
     println!("results: {results}");
+    match server_node {
+        Some(node) => println!("cpu scope: NUMA node {node}, {scope_threads} threads"),
+        None => println!("cpu scope: all {scope_threads} threads"),
+    }
     println!();
     print_table(&runs);
     print_ratios(&runs);
@@ -134,7 +165,7 @@ fn compute(results: &str, summary: Option<&str>) -> Result<bool, String> {
     }
 }
 
-fn load_runs(root: &Path) -> Result<Vec<Run>, String> {
+fn load_runs(root: &Path, server_node: Option<u32>) -> Result<Vec<Run>, String> {
     let mut found = Vec::new();
     let quant_dirs = fs::read_dir(root).map_err(|err| format!("{}: {err}", root.display()))?;
     for entry in quant_dirs {
@@ -168,7 +199,7 @@ fn load_runs(root: &Path) -> Result<Vec<Run>, String> {
             quant,
             k,
             goose: parse_goose(&log)?,
-            hw: parse_hw(&csv)?,
+            hw: parse_hw(&csv, server_node)?,
         });
     }
     Ok(runs)
@@ -235,10 +266,12 @@ fn print_host(runs: &[Run]) {
     );
     for run in runs {
         let hw = &run.hw;
-        let (s0, s1, delta) = match (hw.socket0, hw.socket1) {
-            (Some(a), Some(b)) => (format!("{a:7.2}%"), format!("{b:7.2}%"), format!("{:7.2}", (a - b).abs())),
-            _ => ("—".into(), "—".into(), "—".into()),
+        let pct = |value: Option<f64>| value.map(|v| format!("{v:7.2}%")).unwrap_or_else(|| "—".into());
+        let delta = match (hw.socket0, hw.socket1) {
+            (Some(a), Some(b)) => format!("{:7.2}", (a - b).abs()),
+            _ => "—".into(),
         };
+        let (s0, s1) = (pct(hw.socket0), pct(hw.socket1));
         let core = hw.core_p50.map(|v| format!("{v:7.2}%")).unwrap_or_else(|| "—".into());
         let (h0, m0) = unix_ms_utc_plus(hw.first_unix_ms, 5);
         let (h1, m1) = unix_ms_utc_plus(hw.last_unix_ms, 5);
@@ -397,7 +430,7 @@ fn parse_u64(text: &str) -> Result<u64, String> {
     text.replace([',', ' ', '\u{00a0}', '\u{202f}'], "").parse::<u64>().map_err(|err| err.to_string())
 }
 
-fn parse_hw(text: &str) -> Result<Hw, String> {
+fn parse_hw(text: &str, server_node: Option<u32>) -> Result<Hw, String> {
     let mut lines = text.lines();
     let header = lines.next().ok_or("empty csv")?;
     let cols: Vec<&str> = header.split(',').collect();
@@ -412,9 +445,21 @@ fn parse_hw(text: &str) -> Result<Hw, String> {
     if thread_i.is_empty() {
         return Err("no cpu_N columns".into());
     }
+    let scope = match server_node {
+        Some(node) => {
+            let cpus = numa_cpus(node)?;
+            if let Some(&cpu) = cpus.iter().find(|cpu| **cpu >= thread_i.len()) {
+                return Err(format!("NUMA node {node} includes cpu_{cpu}, csv has {} threads", thread_i.len()));
+            }
+            Some(cpus)
+        }
+        None => None,
+    };
 
     let mut cpu_sum: i64 = 0;
-    let mut cpu_max: i64 = i64::MIN;
+    let mut cpu_total_max: i64 = i64::MIN;
+    let mut scope_sum: i64 = 0;
+    let mut scope_max_sum: i64 = i64::MIN;
     let mut thread_sum = vec![0i64; thread_i.len()];
     let mut rss_sum: u128 = 0;
     let mut samples = 0usize;
@@ -436,9 +481,17 @@ fn parse_hw(text: &str) -> Result<Hw, String> {
         last_unix_ms = unix_ms;
         let cpu = parse_centi(cells[cpu_total_i])?;
         cpu_sum += cpu;
-        cpu_max = cpu_max.max(cpu);
+        cpu_total_max = cpu_total_max.max(cpu);
+        let mut sample_centi = vec![0i64; thread_i.len()];
         for (thread, &idx) in thread_i.iter().enumerate() {
-            thread_sum[thread] += parse_centi(cells[idx])?;
+            let centi = parse_centi(cells[idx])?;
+            sample_centi[thread] = centi;
+            thread_sum[thread] += centi;
+        }
+        if let Some(scope) = &scope {
+            let sample_sum: i64 = scope.iter().map(|&cpu| sample_centi[cpu]).sum();
+            scope_sum += sample_sum;
+            scope_max_sum = scope_max_sum.max(sample_sum);
         }
         rss_sum += cells[rss_i].parse::<u128>().map_err(|err| format!("rss: {err}"))?;
         samples += 1;
@@ -449,23 +502,37 @@ fn parse_hw(text: &str) -> Result<Hw, String> {
 
     let n = samples as f64;
     let thread_means: Vec<f64> = thread_sum.iter().map(|sum| *sum as f64 / n / 100.0).collect();
-    let mut sorted = thread_means.clone();
-    sorted.sort_by(f64::total_cmp);
-    let threads_in_15_35 = thread_means.iter().filter(|value| (15.0..=35.0).contains(*value)).count();
+    let (cpu_mean, cpu_max, stat_idx) = if let Some(scope) = &scope {
+        let width = scope.len() as f64;
+        (scope_sum as f64 / n / width / 100.0, scope_max_sum as f64 / width / 100.0, scope.clone())
+    } else {
+        (cpu_sum as f64 / n / 100.0, cpu_total_max as f64 / 100.0, (0..thread_means.len()).collect())
+    };
+    let mut stat_means: Vec<f64> = stat_idx.iter().map(|&cpu| thread_means[cpu]).collect();
+    let threads_in_15_35 = stat_means.iter().filter(|value| (15.0..=35.0).contains(*value)).count();
+    stat_means.sort_by(f64::total_cmp);
 
-    let (socket0, socket1) = sockets(&thread_means);
-    let core_p50 = core_median(&thread_means);
+    let (socket0, socket1) = match server_node {
+        Some(0) => (Some(cpu_mean), None),
+        Some(1) => (None, Some(cpu_mean)),
+        Some(_) => return Err("internal: server node has no socket slot".into()),
+        None => sockets(&thread_means),
+    };
+    let core_p50 = match &scope {
+        Some(scope) => core_median_scoped(&thread_means, scope),
+        None => core_median(&thread_means),
+    };
 
     Ok(Hw {
         samples,
-        threads: thread_means.len(),
-        cpu_mean: cpu_sum as f64 / n / 100.0,
-        cpu_max: cpu_max as f64 / 100.0,
+        threads: stat_means.len(),
+        cpu_mean,
+        cpu_max,
         rss_gib: rss_sum as f64 / n / GIB,
-        thread_min: sorted[0],
-        thread_p50: quantile_type7(&sorted, 0.50),
-        thread_p90: quantile_type7(&sorted, 0.90),
-        thread_max: sorted[sorted.len() - 1],
+        thread_min: stat_means[0],
+        thread_p50: quantile_type7(&stat_means, 0.50),
+        thread_p90: quantile_type7(&stat_means, 0.90),
+        thread_max: stat_means[stat_means.len() - 1],
         socket0,
         socket1,
         core_p50,
@@ -475,15 +542,70 @@ fn parse_hw(text: &str) -> Result<Hw, String> {
     })
 }
 
+/// `server1` in `users-128-server1-load0`. Absent when the server is not pinned.
+fn server_node_from_path(path: &Path) -> Result<Option<u32>, String> {
+    let text = path.to_string_lossy();
+    let mut found = None;
+    let mut rest = text.as_ref();
+    while let Some(at) = rest.find("server") {
+        let boundary = at == 0 || !rest.as_bytes()[at - 1].is_ascii_alphanumeric();
+        let after = &rest[at + "server".len()..];
+        let digits: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if boundary && !digits.is_empty() {
+            let node: u32 = digits.parse().map_err(|err| format!("server NUMA node in {}: {err}", path.display()))?;
+            if let Some(prev) = found {
+                if prev != node {
+                    return Err(format!("{} names server NUMA nodes {prev} and {node}", path.display()));
+                }
+            } else {
+                found = Some(node);
+            }
+        }
+        rest = &rest[at + "server".len()..];
+    }
+    Ok(found)
+}
+
 /// EPYC layout from this host's `lscpu`: node0 is 0–31,64–95 and node1 is 32–63,96–127.
+fn numa_cpus(node: u32) -> Result<Vec<usize>, String> {
+    match node {
+        0 => Ok((0..32).chain(64..96).collect()),
+        1 => Ok((32..64).chain(96..128).collect()),
+        _ => Err(format!("no CPU list for NUMA node {node}; this host maps node 0 to 0-31,64-95 and node 1 to 32-63,96-127")),
+    }
+}
+
 fn sockets(thread_means: &[f64]) -> (Option<f64>, Option<f64>) {
     if thread_means.len() != 128 {
         return (None, None);
     }
-    let mean = |ids: &[usize]| ids.iter().map(|&i| thread_means[i]).sum::<f64>() / ids.len() as f64;
-    let socket0: Vec<usize> = (0..32).chain(64..96).collect();
-    let socket1: Vec<usize> = (32..64).chain(96..128).collect();
-    (Some(mean(&socket0)), Some(mean(&socket1)))
+    let mean = |node: u32| {
+        let ids = numa_cpus(node).expect("nodes 0 and 1 are mapped");
+        ids.iter().map(|&i| thread_means[i]).sum::<f64>() / ids.len() as f64
+    };
+    (Some(mean(0)), Some(mean(1)))
+}
+
+/// Median of physical-core means inside `cpus`. On this host the SMT sibling of cpu `i` is `i + 64`, and both siblings sit on the same NUMA node.
+fn core_median_scoped(thread_means: &[f64], cpus: &[usize]) -> Option<f64> {
+    let mut on_node = vec![false; thread_means.len()];
+    for &cpu in cpus {
+        if cpu < on_node.len() {
+            on_node[cpu] = true;
+        }
+    }
+    let mut cores = Vec::new();
+    for &cpu in cpus {
+        let sibling = cpu + 64;
+        if cpu < 64 && sibling < on_node.len() && on_node[sibling] {
+            cores.push((thread_means[cpu] + thread_means[sibling]) / 2.0);
+        }
+    }
+    if cores.is_empty() {
+        return None;
+    }
+    cores.sort_by(f64::total_cmp);
+    Some(quantile_type7(&cores, 0.50))
 }
 
 fn core_median(thread_means: &[f64]) -> Option<f64> {
@@ -548,14 +670,19 @@ fn parse_summary_md(text: &str) -> Result<Vec<Published>, String> {
     if !current.is_empty() {
         tables.push(current);
     }
-    if tables.len() < 2 {
-        return Err(format!("expected 2 markdown tables, found {}", tables.len()));
-    }
-    if tables[0].len() != tables[1].len() {
-        return Err(format!("main rows {} vs thread rows {}", tables[0].len(), tables[1].len()));
+    let main = tables
+        .iter()
+        .find(|table| table.iter().all(|row| row.len() >= 10))
+        .ok_or("summary has no metrics table")?;
+    let threads_table = tables
+        .iter()
+        .find(|table| table.iter().all(|row| (6..10).contains(&row.len())) && table.first().is_some_and(|row| row[0] == "f32" || row[0] == "i8"))
+        .ok_or("summary has no thread table")?;
+    if main.len() != threads_table.len() {
+        return Err(format!("main rows {} vs thread rows {}", main.len(), threads_table.len()));
     }
     let mut out = Vec::new();
-    for (main, threads) in tables[0].iter().zip(&tables[1]) {
+    for (main, threads) in main.iter().zip(threads_table) {
         if main.len() < 10 || threads.len() < 6 {
             return Err(format!("short row: {main:?} / {threads:?}"));
         }

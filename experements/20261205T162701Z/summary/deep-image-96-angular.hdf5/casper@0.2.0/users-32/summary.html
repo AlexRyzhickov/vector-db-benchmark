@@ -3,18 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Casper search, 5 Dec 2026</title>
+  <title>Casper, 5 Dec 2026</title>
   <style>
     :root {
       color-scheme: dark;
       --bg: #1e1e1e;
       --fg: #e6e6e6;
       --fg-2: rgba(230, 230, 230, 0.74);
-      --fg-3: rgba(230, 230, 230, 0.55);
       --line: rgba(230, 230, 230, 0.12);
       --fill: rgba(230, 230, 230, 0.05);
-      --blue: #6b9cff;
-      --info: rgba(107, 156, 255, 0.12);
     }
     * { box-sizing: border-box; }
     body {
@@ -28,25 +25,19 @@
     h2 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
     p { margin: 0; }
     .muted { color: var(--fg-2); }
-    .small { color: var(--fg-3); font-size: 12px; margin-top: 8px; }
+    a { color: #6b9cff; }
     table { width: 100%; border-collapse: collapse; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
     th, td { padding: 7px 10px; text-align: right; font-variant-numeric: tabular-nums; }
     th:first-child, td:first-child { text-align: left; }
+    table.ratio th, table.ratio td { text-align: right; }
     th { font-weight: 600; font-size: 12px; color: var(--fg-2); border-bottom: 1px solid var(--line); }
     tr:nth-child(even) td { background: var(--fill); }
-    .callout {
-      margin-top: 22px;
-      padding: 12px 14px;
-      background: var(--info);
-      border-left: 3px solid var(--blue);
-    }
-    .callout b { display: block; margin-bottom: 4px; }
   </style>
 </head>
 <body>
 <main>
-  <h1>Casper search, 5 Dec 2026</h1>
-  <p class="muted">Goose final metrics after a 90 s maintain phase, 32 users, 0 failures. Casper 0.2.0, dataset deep-image-96-angular (96 dimensions). Host is 2 × AMD EPYC 9374F (32 cores per socket, 128 threads). Host CPU and Casper RSS are means over the hardware CSV sampled once per second. Source: this directory, 21:35–21:57 local time (UTC+5).</p>
+  <h1>Casper, 5 Dec 2026</h1>
+  <p class="muted">Goose final metrics after a 90 s maintain phase, 32 users, 0 failures. Casper 0.2.0, dataset deep-image-96-angular (96 dimensions). Host is 2 × AMD EPYC 9374F (32 cores per socket, 128 threads). Source: <a href="../../../../results/deep-image-96-angular.hdf5/casper@0.2.0/users-32">this directory</a>, 21:35–21:57 local time (UTC+5). RPS and latency are Goose transaction stats for the maintain phase. Avg under 1 ms is rounded to 0.00 by Goose; percentile columns in the logs were empty. CPU is the host-wide average (0–100) across 128 threads on 2 × AMD EPYC 9374F, including the load generator. RSS is Casper resident memory.</p>
 
   <h2 style="margin-top:22px">Throughput, latency, and host load</h2>
   <table>
@@ -65,10 +56,23 @@
       <tr><td>i8</td><td>100</td><td>88 406</td><td>7 956 537</td><td>0.00</td><td>1</td><td>8</td><td>22.9%</td><td>23.6%</td><td>6.23 GiB</td></tr>
       <tr><td>i8</td><td>1 000</td><td>13 262</td><td>1 193 538</td><td>1.91</td><td>2</td><td>11</td><td>23.1%</td><td>24.2%</td><td>6.23 GiB</td></tr>
       <tr><td>i8</td><td>10 000</td><td>1 954</td><td>175 888</td><td>15.9</td><td>16</td><td>34</td><td>24.9%</td><td>25.1%</td><td>6.24 GiB</td></tr>
-      <tr><td>i8</td><td>100 000</td><td>217.93</td><td>19 614</td><td>147</td><td>150</td><td>264</td><td>25.0%</td><td>25.1%</td><td>6.34 GiB</td></tr>
+      <tr><td>i8</td><td>100 000</td><td>217.93</td><td>19 614</td><td>147</td><td>150</td><td>264</td><td>24.9%</td><td>25.1%</td><td>6.34 GiB</td></tr>
     </tbody>
   </table>
-  <p class="small">RPS and latency are Goose transaction stats for the maintain phase. Avg under 1 ms is rounded to 0.00 by Goose; percentile columns in the logs were empty. CPU is the host-wide average (0–100) across 128 threads on 2 × AMD EPYC 9374F, including the load generator. RSS is Casper resident memory.</p>
+
+  <h2 style="margin-top:24px">i8 / f32 RPS</h2>
+  <table class="ratio">
+    <thead>
+      <tr><th>k</th><th>i8 / f32 RPS</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>10</td><td>0.87×</td></tr>
+      <tr><td>100</td><td>1.31×</td></tr>
+      <tr><td>1 000</td><td>1.50×</td></tr>
+      <tr><td>10 000</td><td>1.39×</td></tr>
+      <tr><td>100 000</td><td>1.25×</td></tr>
+    </tbody>
+  </table>
 
   <h2 style="margin-top:24px">Per thread</h2>
   <table>
@@ -88,12 +92,6 @@
       <tr><td>i8</td><td>100 000</td><td>2.7%</td><td>23.1%</td><td>43.2%</td><td>65.2%</td></tr>
     </tbody>
   </table>
-  <p class="small">Min, p50, p90, and max are taken over the 128 thread means on 2 × AMD EPYC 9374F (32 cores per socket). Each thread mean is the average of cpu_N across the hardware CSV for that run.</p>
-
-  <div class="callout">
-    <b>Most threads sit near the host mean</b>
-    <p>The host mean of 21–26% is the average of all 128 threads. Their individual means mostly sit between 15% and 35%, and the median is 21–25% on every run. The highest single-thread mean is 65% (i8, k=100 000). At k=1 000 every thread averages at least 13.7%, and none reaches 42%.</p>
-  </div>
 </main>
 </body>
 </html>
