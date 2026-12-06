@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Qdrant, 5 Dec 2026</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #1e1e1e;
+      --fg: #e6e6e6;
+      --fg-2: rgba(230, 230, 230, 0.74);
+      --line: rgba(230, 230, 230, 0.12);
+      --fill: rgba(230, 230, 230, 0.05);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    main { max-width: 1080px; margin: 0 auto; padding: 28px 24px 48px; }
+    h1 { font-size: 24px; font-weight: 600; margin: 0 0 6px; }
+    h2 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+    p { margin: 0; }
+    .muted { color: var(--fg-2); }
+    a { color: #6b9cff; }
+    table { width: 100%; border-collapse: collapse; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    th, td { padding: 7px 10px; text-align: right; font-variant-numeric: tabular-nums; }
+    th:first-child, td:first-child { text-align: left; }
+    table.ratio th, table.ratio td { text-align: right; }
+    th { font-weight: 600; font-size: 12px; color: var(--fg-2); border-bottom: 1px solid var(--line); }
+    tr:nth-child(even) td { background: var(--fill); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Qdrant, 5 Dec 2026</h1>
+  <p class="muted">Goose final metrics after a 90 s maintain phase, 128 users, 0 failures. Qdrant 1.22.02, dataset deep-image-96-angular (96 dimensions). Host is 2 × AMD EPYC 9374F (32 cores per socket, 128 threads). Source: <a href="../../../../results/deep-image-96-angular.hdf5/qdrant@1.22.02/users-128-server1-load0">this directory</a>, 05:28–05:52 local time (UTC+5). RPS and latency are Goose transaction stats for the maintain phase. Avg under 1 ms is rounded to 0.00 by Goose; percentile columns in the logs were empty. CPU is the average (0–100) across the 64 threads on NUMA node 1, where Qdrant was pinned. The load generator on node 0 is not included. RSS is Qdrant resident memory.</p>
+
+  <h2 style="margin-top:22px">Throughput, latency, and host load</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Quant</th><th>k</th><th>RPS</th><th>Requests</th><th>Avg ms</th><th>Median ms</th><th>Max ms</th><th>CPU mean</th><th>CPU max</th><th>RSS</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>f32</td><td>10</td><td>10 328</td><td>929 492</td><td>11.9</td><td>11</td><td>44</td><td>35.4%</td><td>36.5%</td><td>5.27 GiB</td></tr>
+      <tr><td>f32</td><td>100</td><td>9 470</td><td>852 342</td><td>13.1</td><td>12</td><td>52</td><td>74.4%</td><td>75.9%</td><td>5.85 GiB</td></tr>
+      <tr><td>f32</td><td>1 000</td><td>1 571</td><td>141 431</td><td>81.2</td><td>77</td><td>297</td><td>87.5%</td><td>90.2%</td><td>6.21 GiB</td></tr>
+      <tr><td>f32</td><td>10 000</td><td>218.37</td><td>19 653</td><td>590</td><td>227</td><td>1 229</td><td>99.8%</td><td>100.0%</td><td>7.36 GiB</td></tr>
+      <tr><td>f32</td><td>100 000</td><td>14.81</td><td>1 333</td><td>9117</td><td>1 070</td><td>10 034</td><td>99.8%</td><td>100.0%</td><td>11.52 GiB</td></tr>
+      <tr><td>i8</td><td>10</td><td>10 474</td><td>942 695</td><td>11.8</td><td>11</td><td>44</td><td>27.1%</td><td>27.9%</td><td>6.38 GiB</td></tr>
+      <tr><td>i8</td><td>100</td><td>13 606</td><td>1 224 506</td><td>8.93</td><td>9</td><td>32</td><td>68.1%</td><td>68.8%</td><td>6.63 GiB</td></tr>
+      <tr><td>i8</td><td>1 000</td><td>2 499</td><td>224 867</td><td>50.9</td><td>48</td><td>199</td><td>86.1%</td><td>88.9%</td><td>7.16 GiB</td></tr>
+      <tr><td>i8</td><td>10 000</td><td>327.44</td><td>29 470</td><td>393</td><td>390</td><td>986</td><td>99.8%</td><td>100.0%</td><td>8.34 GiB</td></tr>
+      <tr><td>i8</td><td>100 000</td><td>31.72</td><td>2 855</td><td>4157</td><td>1 073</td><td>9 536</td><td>99.9%</td><td>100.0%</td><td>13.71 GiB</td></tr>
+    </tbody>
+  </table>
+
+  <h2 style="margin-top:24px">i8 / f32 RPS</h2>
+  <table class="ratio">
+    <thead>
+      <tr><th>k</th><th>i8 / f32 RPS</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>10</td><td>1.01×</td></tr>
+      <tr><td>100</td><td>1.44×</td></tr>
+      <tr><td>1 000</td><td>1.59×</td></tr>
+      <tr><td>10 000</td><td>1.50×</td></tr>
+      <tr><td>100 000</td><td>2.14×</td></tr>
+    </tbody>
+  </table>
+
+  <h2 style="margin-top:24px">Per thread</h2>
+  <table>
+    <thead>
+      <tr><th>Quant</th><th>k</th><th>Thread min</th><th>Thread p50</th><th>Thread p90</th><th>Thread max</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>f32</td><td>10</td><td>34.8%</td><td>35.4%</td><td>35.7%</td><td>35.9%</td></tr>
+      <tr><td>f32</td><td>100</td><td>73.9%</td><td>74.4%</td><td>74.5%</td><td>74.6%</td></tr>
+      <tr><td>f32</td><td>1 000</td><td>86.9%</td><td>87.5%</td><td>87.9%</td><td>88.2%</td></tr>
+      <tr><td>f32</td><td>10 000</td><td>99.7%</td><td>99.8%</td><td>99.9%</td><td>99.9%</td></tr>
+      <tr><td>f32</td><td>100 000</td><td>99.6%</td><td>99.8%</td><td>99.9%</td><td>100.0%</td></tr>
+      <tr><td>i8</td><td>10</td><td>26.1%</td><td>27.1%</td><td>27.3%</td><td>27.4%</td></tr>
+      <tr><td>i8</td><td>100</td><td>67.8%</td><td>68.1%</td><td>68.3%</td><td>68.4%</td></tr>
+      <tr><td>i8</td><td>1 000</td><td>85.8%</td><td>86.1%</td><td>86.4%</td><td>86.7%</td></tr>
+      <tr><td>i8</td><td>10 000</td><td>99.6%</td><td>99.8%</td><td>99.8%</td><td>99.9%</td></tr>
+      <tr><td>i8</td><td>100 000</td><td>99.7%</td><td>99.9%</td><td>100.0%</td><td>100.0%</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>
