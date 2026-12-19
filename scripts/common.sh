@@ -104,57 +104,178 @@ wait_for_http() {
   return 1
 }
 
-# --- Casper index readiness -------------------------------------------------
-# Poll GET /collections/{name} until index.state is "ready". Index build is
-# async (202 Accepted from POST /index/start); "not_started" after a start
-# means the build failed.
-wait_for_casper_index() {
-  local base_url="$1"
-  local collection="$2"
-  local timeout="${3:-1800}"  # up to 30 min for 9.9M points
-
-  local url="${base_url}/collections/${collection}"
-  local ready_re='"state"[[:space:]]*:[[:space:]]*"ready"'
-  local failed_re='"state"[[:space:]]*:[[:space:]]*"not_started"'
-  local i
-  log "Waiting for Casper index to be ready (timeout ${timeout}s)…"
-  for ((i = 0; i < timeout; i += 2)); do
-    local body
-    body="$(curl -fsS "$url" 2>/dev/null || true)"
-    if [[ "$body" =~ $ready_re ]]; then
-      log "Casper index ready after ~${i}s"
-      return 0
-    fi
-    if [[ "$body" =~ $failed_re ]]; then
-      echo "ERROR: Casper index build failed (index.state=not_started)" >&2
-      return 1
-    fi
-    sleep 2
-  done
-  echo "ERROR: Casper index did not become ready within ${timeout}s" >&2
-  return 1
+# --- bench version ----------------------------------------------------------
+# Print the version of the benchmark in directory $1, from the git tag. The
+# release archive has no git history and carries the version as ./VERSION,
+# written by `make package-linux-x86`.
+bench_version() {
+  local root="$1"
+  if [[ -f "$root/VERSION" ]]; then
+    cat "$root/VERSION"
+  elif ! git -C "$root" describe --tags --always --dirty; then
+    echo "WARNING: no VERSION file and no git history in $root, the bench version is unknown" >&2
+    echo unknown
+  fi
 }
 
-# --- Qdrant collection readiness --------------------------------------------
-# Poll Qdrant collection until status=green (HNSW + quantization built).
-wait_for_qdrant_green() {
-  local base_url="$1"
-  local collection="$2"
-  local timeout="${3:-1800}"
-  local url="${base_url}/collections/${collection}"
-  local i
-  log "Waiting for Qdrant collection '$collection' to go green (timeout ${timeout}s)…"
-  for ((i = 0; i < timeout; i += 2)); do
-    local body
-    body="$(curl -fsS "$url" 2>/dev/null || true)"
-    if [[ "$body" == *'"status":"green"'* ]]; then
-      log "Qdrant collection green after ~${i}s"
-      return 0
+# --- results layout ---------------------------------------------------------
+# Results directory of one USERS value:
+# $ENGINE_DIR/users-<n>[-<RUN_LABEL>]/<QUANTIZATION>.
+run_dir() {
+  echo "$ENGINE_DIR/users-$1${RUN_LABEL:+-$RUN_LABEL}/$QUANTIZATION"
+}
+
+check_quantization() {
+  if [[ "$1" != "f32" && "$1" != "i8" ]]; then
+    echo "ERROR: QUANTIZATION must be 'f32' or 'i8', got '$1'" >&2
+    return 1
+  fi
+}
+
+check_queries_from() {
+  if [[ "$1" != "train" && "$1" != "test" ]]; then
+    echo "ERROR: QUERIES_FROM must be 'train' or 'test', got '$1'" >&2
+    return 1
+  fi
+}
+
+# Check the list of USERS values and that nothing would be written over.
+check_run_dirs() {
+  local users dir seen=" "
+  local dirs=()
+  if [[ $# -eq 0 ]]; then
+    echo "ERROR: USERS is empty" >&2
+    exit 1
+  fi
+  for users in "$@"; do
+    if ! [[ "$users" =~ ^[1-9][0-9]*$ ]]; then
+      echo "ERROR: USERS must be positive integers, got '$users'" >&2
+      exit 1
     fi
-    sleep 2
+    if [[ "$seen" == *" $users "* ]]; then
+      echo "ERROR: USERS lists $users twice" >&2
+      exit 1
+    fi
+    seen+="$users "
+    dirs+=("$(run_dir "$users")")
   done
-  echo "ERROR: Qdrant collection '$collection' did not go green within ${timeout}s" >&2
-  return 1
+  for dir in "$LOGS_DIR" "${dirs[@]}"; do
+    if [[ -e "$dir" ]]; then
+      echo "ERROR: $dir already exists; pick another RUN_ID or RUN_LABEL" >&2
+      exit 1
+    fi
+  done
+}
+
+# --- server version ---------------------------------------------------------
+# Results are filed under <engine>@<version>, so the server that has started
+# must be that version. Both engines print "Version: <x.y.z>" at startup.
+# $3 is the container name, empty when the server is a host process.
+check_server_version() {
+  local engine="$1"
+  local expected="$2"
+  local container="$3"
+  local output actual re='Version: v?([^, [:space:]]+)'
+  if [[ -n "$container" ]]; then
+    output="$(docker logs "$container" 2>/dev/null || true)"
+  else
+    output="$(cat "$LOGS_DIR/$engine.stdout")"
+  fi
+  if ! [[ "$output" =~ $re ]]; then
+    echo "WARNING: $engine did not print its version, results are filed under $engine@$expected" >&2
+    return 0
+  fi
+  actual="${BASH_REMATCH[1]}"
+  if [[ "$actual" != "$expected" ]]; then
+    echo "ERROR: the $engine that started is $actual, expected $expected." >&2
+    echo "  Pass its version to make, or download the expected one with make download-$engine" >&2
+    exit 1
+  fi
+  log "$engine version: $actual"
+}
+
+# --- collection files -------------------------------------------------------
+check_collection_file() {
+  [[ -f "$1" ]] || { echo "ERROR: missing collection file $1 (dataset $DATASET)" >&2; exit 1; }
+}
+
+# --- collection info --------------------------------------------------------
+# Save what the engine says about the collection the load test is about to run
+# on. A failure is only a warning: the built index is still worth measuring.
+# Needs $UTILS_BIN.
+save_collection_info() {
+  local backend="$1"
+  local base_url="$2"
+  local collection="$3"
+  local out="$4"
+  "$UTILS_BIN" info --backend "$backend" --base-url "$base_url" --collection "$collection" --out "$out" || \
+    echo "WARNING: $out is not written" >&2
+}
+
+# --- recall -----------------------------------------------------------------
+# Needs $HDF5, $DATASET, $GT_DIR and the GT_* of scenarios/<dataset>/dataset.mk.
+RECALL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/recall" && pwd)"
+
+check_ground_truth_settings() {
+  if [[ -z "$GT_METRIC" || -z "$GT_NORMALIZATION" || -z "$GT_QUERIES" || -z "$GT_K" ]]; then
+    echo "ERROR: no GT_METRIC, GT_NORMALIZATION, GT_QUERIES and GT_K, set them in scenarios/$DATASET/dataset.mk" >&2
+    return 1
+  fi
+  if ! "$RECALL_DIR/.venv/bin/python" -c 'import h5py, numpy, requests'; then
+    echo "ERROR: recall needs the Python packages of scripts/recall, run make recall-deps" >&2
+    return 1
+  fi
+}
+
+check_recall() {
+  if [[ "$1" != "true" && "$1" != "false" ]]; then
+    echo "ERROR: RECALL must be 'true' or 'false', got '$1'" >&2
+    return 1
+  fi
+  if [[ "$1" == "false" ]]; then
+    return 0
+  fi
+  check_ground_truth_settings
+  local k
+  for k in $SEARCH_LIMITS; do
+    if ((k > GT_K)); then
+      echo "ERROR: k=$k is above GT_K=$GT_K of scenarios/$DATASET/dataset.mk" >&2
+      return 1
+    fi
+  done
+}
+
+# recall.py with what both steps share, which describes the ground truth.
+RECALL_PIN=()
+run_recall_py() {
+  NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 PYTHONUNBUFFERED=1 \
+    ${RECALL_PIN[@]+"${RECALL_PIN[@]}"} "$RECALL_DIR/.venv/bin/python" "$RECALL_DIR/recall.py" \
+    --dataset "$HDF5" \
+    --metric "$GT_METRIC" \
+    --normalization "$GT_NORMALIZATION" \
+    --limit-queries "$GT_QUERIES" \
+    --gt exact \
+    --gt-cache "$GT_DIR/$DATASET/gt.npy" \
+    "$@"
+}
+
+# The exact neighbours, computed only when $GT_DIR has none that fit.
+compute_ground_truth() {
+  log "Ground truth for recall: $GT_DIR/$DATASET"
+  run_recall_py --k "$GT_K" --gt-only
+}
+
+# Recall of the index just built, at the k and ef_search of the load, a line per
+# k into recall.jsonl. A failure is only a warning: the index is still worth
+# measuring.
+measure_recall() {
+  log "Measuring recall on $GT_QUERIES queries"
+  # The server is running now: keep off its NUMA node, as bench does.
+  RECALL_PIN=(${NUMA_LOAD[@]+"${NUMA_LOAD[@]}"})
+  run_recall_py --backend "$1" --base-url "$2" --collection "$3" \
+    --k "${SEARCH_LIMITS// /,}" --ef-search "${EF_SEARCH// /,}" --ef-per-k \
+    --timeout 300 --json-out "$LOGS_DIR/recall.jsonl" --quiet 2>&1 | tee -a "$LOGS_DIR/recall.log" || \
+    echo "WARNING: recall is not measured for every k, see $LOGS_DIR/recall.log" >&2
 }
 
 # --- NUMA pinning -----------------------------------------------------------

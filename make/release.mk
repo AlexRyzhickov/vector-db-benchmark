@@ -1,5 +1,5 @@
 # Release: pack the self-contained bench archive for one platform.
-# Runs on any host: import/bench are cross-compiled for $(LINUX_X86_TARGET)
+# Runs on any host: import/bench/utils are cross-compiled for $(LINUX_X86_TARGET)
 # and casper/qdrant are downloaded for it (see dev.mk).
 
 DIST_ARCHIVE ?= vector-db-benchmark-$(LINUX_X86_TARGET).tar.gz
@@ -11,18 +11,21 @@ DIST_STAGE := $(TOOLS_DIR)/dist
 
 # Whitelist of what goes into the archive: everything needed to run
 # `make bench-*` on the target box, nothing else (no sources, datasets,
-# results or stale archives).
+# results or stale archives). VERSION is added on top: the archive has no git
+# history to tell what it was built from.
 DIST_FILES := \
 	Makefile \
 	make \
 	scripts \
+	scenarios \
 	README.md \
 	LICENSE \
 	casper/casper \
 	qdrant/qdrant \
-	import/import \
-	bench/bench \
-	bench/hwmon
+	bin/import \
+	bin/bench \
+	bin/hwmon \
+	bin/utils
 
 .PHONY: package-linux-x86
 
@@ -33,6 +36,10 @@ package-linux-x86: download-binaries build-tools-linux-x86
 		mkdir -p "$(DIST_STAGE)/$(DIST_DIR)/$$(dirname $$f)" && \
 		cp -pR "$(HERE)/$$f" "$(DIST_STAGE)/$(DIST_DIR)/$$f" || exit 1; \
 	done
+	@rm -rf "$(DIST_STAGE)/$(DIST_DIR)/scripts/recall/.venv"
+	@bash -c 'source "$$1/scripts/common.sh" && bench_version "$$1"' _ "$(HERE)" \
+		>"$(DIST_STAGE)/$(DIST_DIR)/VERSION"
+	@cat "$(DIST_STAGE)/$(DIST_DIR)/VERSION"
 	@tmp_archive="$(HERE)/.$(DIST_ARCHIVE).tmp"; \
 		rm -f "$$tmp_archive"; \
 		COPYFILE_DISABLE=1 tar -C "$(DIST_STAGE)" --no-xattrs -czf "$$tmp_archive" "$(DIST_DIR)" \

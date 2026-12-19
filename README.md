@@ -2,14 +2,14 @@
 
 This repository is a high-load benchmark harness for Casper and Qdrant. Compared versions: Casper `v0.2.0` vs Qdrant `v1.20.2`. The load-testing layer in this project is built on top of the [Goose](https://github.com/tag1consulting/goose) library.
 
-All logs and benchmark outputs are saved under `results/<RUN_ID>/<engine>/[<RUN_LABEL>/]`: `RUN_ID` is the UTC start time of the `make` invocation (a whole scenario shares it), `RUN_LABEL` is optional. Earlier runs are never overwritten. Each `bench` run also writes a hardware trace `k=<k>.hw.csv` next to the log: per-core CPU, system RAM/swap, and the server process RSS, sampled once per second so RPS can be aligned with host load. The same sampler is available on its own as `./bench/hwmon`. Turn the trace off with `HWMON=false`; it is always off with `SERVER_RUNTIME=docker`.
+All logs and benchmark outputs are saved under `results/<RUN_ID>/<dataset>/<engine>@<version>/users-<n>[-<RUN_LABEL>]/<f32|i8>/`, server and import logs under `results/<RUN_ID>/<dataset>/<engine>@<version>/logs[-<RUN_LABEL>]/<f32|i8>/`: `RUN_ID` is the UTC start time of the `make` invocation (a whole scenario shares it), `RUN_LABEL` is optional. Earlier runs are never overwritten. `bench_version.txt` next to the results records the benchmark version. Each `bench` run also writes a hardware trace `k=<k>.hw.csv` next to the log: per-core CPU, system RAM/swap, and the server process RSS, sampled once per second so RPS can be aligned with host load. The same sampler is available on its own as `./bin/hwmon`. Turn the trace off with `HWMON=false`; it is always off with `SERVER_RUNTIME=docker`.
 
 ## Download and Extract
 
 1) Download the release archive:
 
 ```bash
-wget https://github.com/AlexRyzhickov/vector-db-benchmark/releases/download/v0.1.3/vector-db-benchmark-unknown-linux-gnu.tar.gz
+wget https://github.com/AlexRyzhickov/vector-db-benchmark/releases/download/v0.3.0/vector-db-benchmark-unknown-linux-gnu.tar.gz
 ```
 
 2) Extract:
@@ -47,6 +47,8 @@ Qdrant:
 make bench-qdrant
 ```
 
+One run builds one index: f32 by default, `QUANTIZATION=i8` for int8.
+
 ## Run Benchmarks with Advanced Parameters
 
 ### NUMA Pinning
@@ -69,7 +71,7 @@ By default the server runs from the downloaded binary (`SERVER_RUNTIME=binary`).
 
 ```bash
 make bench-casper SERVER_RUNTIME=docker RUN_LABEL=docker-check
-make qdrant-scenario SERVER_RUNTIME=docker
+make bench-qdrant SERVER_RUNTIME=docker RUN_LABEL=docker-check
 ```
 
 ### Concurrency Examples
@@ -98,12 +100,49 @@ Qdrant (higher concurrency + NUMA pinning):
 make bench-qdrant USERS=64 SERVER_NUMA_NODE=1 LOAD_NUMA_NODE=0
 ```
 
+### Scenarios and Collection Settings
+
+Everything tied to a dataset is in `scenarios/<dataset>/`: `dataset.mk` says where it is downloaded from and how its ground truth for recall is built, and in `<engine>/` `scenario.mk` holds the scenarios with all their settings, and the JSON files are the create collection requests, sent to the engine as they are. `<dataset>` is the name of the HDF5 file, `deep-image-96-angular.hdf5` by default. To run on another dataset, add its directory and pass `DATASET=<file name>` (or `HDF5=<path>`). The default Qdrant files are `f32.json` and `i8.json`; with `QDRANT_USE_OPTIMIZERS_CONFIG=true` the bench takes `<f32|i8>-segments-<QDRANT_DEFAULT_SEGMENT_NUMBER>.json`. Each run keeps a copy as `create_collection.json` next to the logs.
+
+A scenario is one server run with one index. It runs exactly as written in `scenario.mk`: passing a setting on the command line or through the environment is an error. For a one-off run with other settings use `make bench-casper` / `make bench-qdrant`.
+
+```bash
+make scenario qdrant-f32-segments-1   # one: qdrant-<f32|i8>[-numa][-segments-1], casper-<f32|i8>[-numa]
+make qdrant-scenario                  # all Qdrant scenarios, one after another
+make casper-scenario                  # all Casper scenarios
+make all-scenarios                    # all Casper scenarios, then all Qdrant ones
+make scenario                         # list the names
+```
+
+### Recall
+
+With `RECALL=true` the bench also measures recall: the share of the exact `k` nearest neighbours that a search returns. It is measured once per index, after the build and before the load, at the same `k` and `ef_search` pairs as the load.
+
+```bash
+make bench-casper RECALL=true
+```
+
+It is measured by `scripts/recall/recall.py`. Its packages are in `scripts/recall/pyproject.toml` and are installed with [Poetry](https://python-poetry.org/docs/#installation) into `scripts/recall/.venv` on the first run with `RECALL=true`, or ahead of time:
+
+```bash
+make recall-deps
+```
+
+- How the ground truth is built is a property of the dataset, in `scenarios/<dataset>/dataset.mk`: `GT_QUERIES` first vectors of `test` (they are not in the index, whatever `QUERIES_FROM` is), `GT_K` nearest neighbours of each, `GT_METRIC` and `GT_NORMALIZATION`. They are checked against the index before recall is measured. A `k` above `GT_K` is an error.
+- It is computed once, before the server starts or ahead of time by `make gt`, and kept in `GT_DIR` (`./gt/<dataset>/`) for every later run of either engine. 1000 queries at `k=100000` take 400 MB. The vectors of `train` are not checked for changes: after replacing them under the same file name, delete that directory.
+- Results: `recall.jsonl`, a line per `k`, next to the logs of every `users-<n>`, the output in `logs/<f32|i8>/recall.log`.
+
+In a scenario `RECALL` is set in `scenario.mk`, like everything else.
+
 ### Overrides Example
 
 - `HDF5` — path to the input dataset file used for import and query pool generation.
-- `USERS` — number of concurrent Goose virtual users (load level).
+- `USERS` — number of concurrent Goose virtual users (load level). Can be a list, `USERS="32 64 128"`: the data is loaded and the index built once, then every value is measured on it.
+- `QUANTIZATION` — `f32` (default) or `i8`.
 - `RUN_TIME_SECONDS` — duration of each benchmark run in seconds.
 - `SEARCH_LIMITS` — list of `k` values (`top-k`) to benchmark sequentially.
+- `QUERIES_FROM` — split of the HDF5 file the queries are taken from: `train` (default, the vectors that are in the index) or `test` (vectors that are not). `train` is always what is imported.
+- `RECALL` — `true` measures recall of the index before the load, `false` (default) does not. See [Recall](#recall).
 
 ```bash
 make bench-casper \
@@ -118,6 +157,7 @@ make bench-casper \
 - Bash, `curl`, `make`
 - Rust toolchain via rustup, Docker and [`cross`](https://github.com/cross-rs/cross) — when running from a git clone; not needed with the release archive
 
-Binaries are not stored in git. When running from a git clone, `make bench-*` downloads the Casper/Qdrant release binaries and cross-compiles `import`/`bench` for `x86_64-unknown-linux-gnu` on first use. To refresh them (e.g. after changing `CASPER_VERSION`/`QDRANT_VERSION` or the Rust sources), run `make download-binaries` / `make build-tools-linux-x86`. `make package-linux-x86` builds the release archive and works on any host, including macOS.
+Binaries are not stored in git. When running from a git clone, `make bench-*` downloads the Casper/Qdrant release binaries and cross-compiles `import`/`bench`/`utils` for `x86_64-unknown-linux-gnu` on first use. To refresh them (e.g. after changing `CASPER_VERSION`/`QDRANT_VERSION` or the Rust sources), run `make download-binaries` / `make build-tools-linux-x86`. `make package-linux-x86` builds the release archive and works on any host, including macOS.
 - Optional: `numactl` (for NUMA pinning)
+- Optional: Python 3.10+ and Poetry (for `RECALL=true`)
 - Dataset file (default): `deep-image-96-angular.hdf5` in this directory

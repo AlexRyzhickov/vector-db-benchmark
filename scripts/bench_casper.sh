@@ -3,13 +3,16 @@
 #   1. Wipe ./casper/ except the binary itself (SERVER_RUNTIME=binary only).
 #   2. Start Casper (HTTP 7222): ./casper/casper, or $CASPER_DOCKER_IMAGE
 #      when SERVER_RUNTIME=docker.
-#   3. For each quantization { f32, i8 }:
-#        - DELETE the collection (if any) and create it with the index schema
-#          for that quantization (the schema is fixed at creation).
-#        - Import HDF5 via ./import/import, POST /index/start, wait until
+#   3. For $QUANTIZATION, f32 or i8:
+#        - Create the collection with the index schema for that quantization
+#          (the schema is fixed at creation). The body is
+#          scenarios/<dataset>/casper/<f32|i8>.json, copied to create_collection.json.
+#        - Import HDF5 via ./bin/import, POST /index/start, wait until
 #          index.state is ready.
-#        - For each k in $SEARCH_LIMITS run ./bench/bench and save its output
-#          to results/<RUN_ID>/casper/[<RUN_LABEL>/]<quant>/k=<k>.log.
+#        - For each number of users in $USERS, on that one index: save
+#          GET /collections/{name} to collection.json, then for each k in
+#          $SEARCH_LIMITS run ./bin/bench and save its output to
+#          results/<RUN_ID>/<dataset>/casper@<version>/users-<n>[-<RUN_LABEL>]/<f32|i8>/k=<k>.log.
 #   4. Stop Casper.
 
 set -euo pipefail
@@ -19,19 +22,42 @@ PERF_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
 HDF5="${HDF5:-$PERF_DIR/deep-image-96-angular.hdf5}"
+# The file name is the name of the dataset: it picks the collection settings
+# (scenarios/<dataset>/) and the results directory.
+DATASET="$(basename "$HDF5")"
+# Version of the server under test, checked once it has started.
+CASPER_VERSION="${CASPER_VERSION:?ERROR: CASPER_VERSION env var is required}"
+CASPER_VERSION="${CASPER_VERSION#v}"
 RESULTS_DIR="${RESULTS_DIR:-$PERF_DIR/results}"
+# One or more numbers of users, e.g. "32 64 128". All of them are measured on
+# the same index, built once.
 USERS="${USERS:-32}"
+# f32 (no quantization) or i8. One run builds one collection.
+QUANTIZATION="${QUANTIZATION:-f32}"
 RUN_TIME_SECONDS="${RUN_TIME_SECONDS:-90}"
 SEARCH_LIMITS="${SEARCH_LIMITS:-10 100 1000}"
 EF_SEARCH="${EF_SEARCH:-10 100 1000}"
-# Pause after index build so CPU temperature settles before load test
+# Split of the HDF5 file the search queries are taken from: train (the vectors that
+# are in the index) or test (vectors that are not).
+QUERIES_FROM="${QUERIES_FROM:-train}"
+# true = measure recall of the index before the load. How the ground truth is
+# built (GT_*) is in scenarios/<dataset>/dataset.mk; it is kept in $GT_DIR.
+RECALL="${RECALL:-false}"
+GT_DIR="${GT_DIR:-$PERF_DIR/gt}"
+GT_METRIC="${GT_METRIC:-}"
+GT_NORMALIZATION="${GT_NORMALIZATION:-}"
+GT_QUERIES="${GT_QUERIES:-}"
+GT_K="${GT_K:-}"
+# Pause after the index build and between two USERS values, so that the CPU
+# temperature settles before the load test
 COOLDOWN_SECONDS="${COOLDOWN_SECONDS:-60}"
 # NUMA pinning: pin Casper + import to one socket and bench to the other so
 # the load generator never steals CPU/cache from the server under test.
 # Empty = no pinning (single-socket machines, laptops).
 SERVER_NUMA_NODE="${SERVER_NUMA_NODE:-}"
 LOAD_NUMA_NODE="${LOAD_NUMA_NODE:-}"
-# Results go to results/<RUN_ID>/casper/[<RUN_LABEL>/]. RUN_ID is one per
+# Results go to results/<RUN_ID>/<dataset>/casper@<version>/users-<n>[-<RUN_LABEL>]/<QUANTIZATION>/,
+# the server and import logs to .../casper@<version>/logs[-<RUN_LABEL>]/<QUANTIZATION>/. RUN_ID is one per
 # `make` invocation (a whole scenario shares it); a new one is made here when
 # the script is run directly. RUN_LABEL is optional.
 RUN_ID="${RUN_ID:-$(date -u +%Y%m%dT%H%M%SZ)}"
@@ -44,19 +70,22 @@ CASPER_DOCKER_IMAGE="${CASPER_DOCKER_IMAGE:-}"
 HWMON="${HWMON:-true}"
 
 CASPER_COLLECTION="test_collection"
-DIM=96
-MAX_SIZE=10000000
 CASPER_BASE_URL="http://localhost:7222"
+IMPORT_BATCH_SIZE="${IMPORT_BATCH_SIZE:-500}"
 
 CASPER_DIR="$PERF_DIR/casper"
 CASPER_BIN="$CASPER_DIR/casper"
-IMPORT_BIN="$PERF_DIR/import/import"
-BENCH_BIN="$PERF_DIR/bench/bench"
+IMPORT_BIN="$PERF_DIR/bin/import"
+UTILS_BIN="$PERF_DIR/bin/utils"
+# Body of the create collection request, sent as it is.
+COLLECTION_FILE="$PERF_DIR/scenarios/$DATASET/casper/$QUANTIZATION.json"
+BENCH_BIN="$PERF_DIR/bin/bench"
 
 CASPER_PID=""
 CASPER_CONTAINER=""
-RUN_ROOT="$RESULTS_DIR/$RUN_ID/casper${RUN_LABEL:+/$RUN_LABEL}"
-LOGS_DIR="$RUN_ROOT/logs"
+ENGINE_DIR="$RESULTS_DIR/$RUN_ID/$DATASET/casper@$CASPER_VERSION"
+LOGS_DIR="$ENGINE_DIR/logs${RUN_LABEL:+-$RUN_LABEL}/$QUANTIZATION"
+read -ra USERS_LIST <<< "$USERS"
 
 cleanup() {
   if [[ "$SERVER_RUNTIME" == "docker" ]]; then
@@ -75,20 +104,22 @@ else
   : "${CASPER_DOCKER_IMAGE:?ERROR: CASPER_DOCKER_IMAGE is required for SERVER_RUNTIME=docker}"
 fi
 check_hwmon "$HWMON"
+check_quantization "$QUANTIZATION"
+check_queries_from "$QUERIES_FROM"
+check_recall "$RECALL"
 if [[ "$SERVER_RUNTIME" == "docker" && "$HWMON" == "true" ]]; then
   log "hwmon disabled: not used with SERVER_RUNTIME=docker"
   HWMON=false
 fi
 [[ -x "$IMPORT_BIN" ]] || { echo "ERROR: missing executable $IMPORT_BIN" >&2; exit 1; }
+[[ -x "$UTILS_BIN" ]] || { echo "ERROR: missing executable $UTILS_BIN" >&2; exit 1; }
 [[ -x "$BENCH_BIN"  ]] || { echo "ERROR: missing executable $BENCH_BIN"  >&2; exit 1; }
 [[ -f "$HDF5"       ]] || { echo "ERROR: HDF5 dataset not found at $HDF5" >&2; exit 1; }
+check_collection_file "$COLLECTION_FILE"
 : "${LICENSE_TOKEN:?ERROR: LICENSE_TOKEN env var is required}"
 
 # Every run gets its own directory; never write over an earlier one.
-if [[ -e "$RUN_ROOT" ]]; then
-  echo "ERROR: $RUN_ROOT already exists; pick another RUN_ID or RUN_LABEL" >&2
-  exit 1
-fi
+check_run_dirs ${USERS_LIST[@]+"${USERS_LIST[@]}"}
 
 # Resolve NUMA prefixes once. Arrays so the empty case = no prefix.
 if [[ "$SERVER_RUNTIME" == "docker" ]]; then
@@ -104,28 +135,48 @@ read -ra NUMA_LOAD   < <(numa_prefix "$LOAD_NUMA_NODE")
 [[ ${#NUMA_LOAD[@]}   -gt 0 ]] && log "Bench/import pinned to NUMA node $LOAD_NUMA_NODE"
 
 # --- 1. clean ---------------------------------------------------------------
-log "Results: $RUN_ROOT"
+log "Results: $ENGINE_DIR (quantization: $QUANTIZATION, users: ${USERS_LIST[*]})"
 if [[ "$SERVER_RUNTIME" == "binary" ]]; then
   log "Cleaning $CASPER_DIR (keeping only 'casper' binary)"
   clean_dir "$CASPER_DIR" "casper"
 fi
 
 mkdir -p "$LOGS_DIR"
-write_host_info "$RUN_ROOT/hardware.txt"
-log "Host info: $RUN_ROOT/hardware.txt"
-cat >"$RUN_ROOT/run.env" <<EOF
+BENCH_VERSION="$(bench_version "$PERF_DIR")"
+log "Bench version: $BENCH_VERSION"
+for users in "${USERS_LIST[@]}"; do
+  dir="$(run_dir "$users")"
+  mkdir -p "$dir"
+  write_host_info "$dir/hardware.txt"
+  printf '%s\n' "$BENCH_VERSION" >"$dir/bench_version.txt"
+  cat >"$dir/run.env" <<EOF
 RUN_ID=$RUN_ID
 RUN_LABEL=$RUN_LABEL
-USERS=$USERS
+DATASET=$DATASET
+CASPER_VERSION=$CASPER_VERSION
+QUANTIZATION=$QUANTIZATION
+USERS=$users
 RUN_TIME_SECONDS=$RUN_TIME_SECONDS
 SEARCH_LIMITS=$SEARCH_LIMITS
 EF_SEARCH=$EF_SEARCH
+QUERIES_FROM=$QUERIES_FROM
+RECALL=$RECALL
+GT_METRIC=$GT_METRIC
+GT_NORMALIZATION=$GT_NORMALIZATION
+GT_QUERIES=$GT_QUERIES
+GT_K=$GT_K
 SERVER_NUMA_NODE=$SERVER_NUMA_NODE
 LOAD_NUMA_NODE=$LOAD_NUMA_NODE
 SERVER_RUNTIME=$SERVER_RUNTIME
 HWMON=$HWMON
 CASPER_DOCKER_IMAGE=$([[ "$SERVER_RUNTIME" == "docker" ]] && echo "$CASPER_DOCKER_IMAGE" || true)
 EOF
+done
+
+# Before the server starts: the search takes the whole machine.
+if [[ "$RECALL" == "true" ]]; then
+  compute_ground_truth 2>&1 | tee "$LOGS_DIR/recall.log"
+fi
 
 # --- 2. start Casper --------------------------------------------------------
 if [[ "$SERVER_RUNTIME" == "docker" ]]; then
@@ -158,67 +209,46 @@ else
 fi
 
 wait_for_http "$CASPER_BASE_URL/health" "Casper HTTP" 60
+check_server_version casper "$CASPER_VERSION" "$CASPER_CONTAINER"
 
-# --- 3. per-quantization runs ----------------------------------------------
-# The index schema (incl. quantization) is fixed when the collection is
-# created, so each quantization gets a fresh collection and its own import.
+# --- 3. collection, index, load ---------------------------------------------
 create_collection() {
-  local quant="$1"
-  local body
-  body=$(cat <<EOF
-{
-  "dim": $DIM,
-  "max_size": $MAX_SIZE,
-  "index": {
-    "hnsw": {
-      "metric": "inner-product",
-      "quantization": "$quant",
-      "m": 16,
-      "m0": 32,
-      "ef_construction": 200
-    },
-    "normalization": true
-  }
-}
-EOF
-)
-  log "Creating collection '$CASPER_COLLECTION' (dim=$DIM, max_size=$MAX_SIZE, quant=$quant)"
+  log "Creating collection '$CASPER_COLLECTION' from $COLLECTION_FILE"
   curl -fsS -X POST -H 'Content-Type: application/json' \
-    -d "$body" "$CASPER_BASE_URL/collection/$CASPER_COLLECTION" >/dev/null
-}
-
-delete_collection() {
-  log "Deleting existing collection (if any)"
-  curl -fsS -X DELETE "$CASPER_BASE_URL/collection/$CASPER_COLLECTION" >/dev/null || true
+    --data-binary "@$COLLECTION_FILE" \
+    "$CASPER_BASE_URL/collection/$CASPER_COLLECTION" >/dev/null
 }
 
 import_data() {
-  local quant="$1"
   log "Importing HDF5 dataset into Casper (this may take a while)"
   "${NUMA_LOAD[@]}" "$IMPORT_BIN" "$HDF5" \
     --format hdf5 \
     --dataset train \
     --base-url "$CASPER_BASE_URL" \
     --collection "$CASPER_COLLECTION" \
+    --batch-size "$IMPORT_BATCH_SIZE" \
     --quiet \
-    | tee "$LOGS_DIR/import-$quant.log"
+    | tee "$LOGS_DIR/import.log"
 }
 
 build_index() {
-  local quant="$1"
-  log "Starting $quant index build"
+  log "Starting $QUANTIZATION index build"
   curl -fsS -X POST "$CASPER_BASE_URL/collection/$CASPER_COLLECTION/index/start" >/dev/null
-  wait_for_casper_index "$CASPER_BASE_URL" "$CASPER_COLLECTION"
+  log "Waiting for the $QUANTIZATION index to be ready"
+  "$UTILS_BIN" wait-ready --backend casper --base-url "$CASPER_BASE_URL" --collection "$CASPER_COLLECTION"
+  if [[ "$RECALL" == "true" ]]; then
+    measure_recall casper "$CASPER_BASE_URL" "$CASPER_COLLECTION"
+  fi
   log "Cooldown ${COOLDOWN_SECONDS}s — letting CPU settle after index build"
   sleep "$COOLDOWN_SECONDS"
 }
 
 run_goose() {
-  local quant="$1"
-  local out_dir="$RUN_ROOT/$quant"
+  local users="$1"
+  local out_dir
+  out_dir="$(run_dir "$users")"
   local limits=()
   local ef_values=()
-  mkdir -p "$out_dir"
   read -ra limits <<< "$SEARCH_LIMITS"
   read -ra ef_values <<< "$EF_SEARCH"
   if [[ ${#limits[@]} -ne ${#ef_values[@]} ]]; then
@@ -227,6 +257,11 @@ run_goose() {
     echo "  EF_SEARCH='$EF_SEARCH'" >&2
     exit 1
   fi
+  cp "$COLLECTION_FILE" "$out_dir/create_collection.json"
+  if [[ -f "$LOGS_DIR/recall.jsonl" ]]; then
+    cp "$LOGS_DIR/recall.jsonl" "$out_dir/recall.jsonl"
+  fi
+  save_collection_info casper "$CASPER_BASE_URL" "$CASPER_COLLECTION" "$out_dir/collection.json"
   for i in "${!limits[@]}"; do
     local k="${limits[$i]}"
     local ef="${ef_values[$i]}"
@@ -238,30 +273,39 @@ run_goose() {
       hw_path="$out_dir/k=${k}.hw.csv"
       hw_pid="$CASPER_PID"
     fi
-    log "Goose run: quant=$quant k=$k ef_search=$ef users=$USERS run_time=${RUN_TIME_SECONDS}s"
+    log "Goose run: quantization=$QUANTIZATION k=$k ef_search=$ef queries=$QUERIES_FROM users=$users run_time=${RUN_TIME_SECONDS}s"
     POOL_SOURCE=hdf5 \
     POOL_PATH="$HDF5" \
     POOL_SIZE=100000 \
-    POOL_DATASET=train \
+    POOL_DATASET="$QUERIES_FROM" \
     SEARCH_LIMIT="$k" \
     HNSW_EF="$ef" \
     CASPER_COLLECTION="$CASPER_COLLECTION" \
     OUTPUT_FORMAT=bin \
-    USERS="$USERS" \
+    USERS="$users" \
     RUN_TIME_SECONDS="$RUN_TIME_SECONDS" \
     HW_METRICS_PATH="$hw_path" \
     HW_SERVER_PID="$hw_pid" \
-      "${NUMA_LOAD[@]}" "$BENCH_BIN" --host "$CASPER_BASE_URL" --hatch-rate "$USERS" \
+      "${NUMA_LOAD[@]}" "$BENCH_BIN" --host "$CASPER_BASE_URL" --hatch-rate "$users" \
       2>&1 | tee "$out_file" || true
   done
 }
 
-for quant in f32 i8; do
-  delete_collection
-  create_collection "$quant"
-  import_data "$quant"
-  build_index "$quant"
-  run_goose "$quant"
-done
+# Every USERS value, one after another, against the index just built.
+run_goose_all_users() {
+  local i
+  for i in "${!USERS_LIST[@]}"; do
+    if ((i > 0)); then
+      log "Cooldown ${COOLDOWN_SECONDS}s — before the next number of users"
+      sleep "$COOLDOWN_SECONDS"
+    fi
+    run_goose "${USERS_LIST[$i]}"
+  done
+}
 
-log "Casper bench complete. Results: $RUN_ROOT/"
+create_collection
+import_data
+build_index
+run_goose_all_users
+
+log "Casper bench complete. Results: $ENGINE_DIR/"

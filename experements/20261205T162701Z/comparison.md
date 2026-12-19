@@ -1,6 +1,6 @@
 # RPS, 5 Dec 2026
 
-Casper 0.2.0 and Qdrant 1.22.02, dataset deep-image-96-angular.
+Casper 0.2.0 and Qdrant 1.20.2, dataset deep-image-96-angular.
 
 ## Casper
 

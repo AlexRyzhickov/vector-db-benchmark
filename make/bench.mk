@@ -4,17 +4,27 @@
 # Server storage directories are wiped before each bench so runs are
 # independent.
 
-HDF5 ?= $(HERE)/deep-image-96-angular.hdf5
 RESULTS_DIR ?= $(HERE)/results
 
 # Casper license token.
 LICENSE_TOKEN ?= eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE4MjU1ODE2NzIsImZyZWUiOnRydWV9.1RW9Q3JyAtc_DiwtAnZA0gfRYWfHTIRusQ57XR3TV_U
 
 # Load knobs (forwarded to the bench binary via env).
+# USERS may be a list ("32 64 128"): the data is loaded and the index built once,
+# then every number of users is measured on it.
 USERS ?= 32
+# f32 or i8. One run builds one collection.
+QUANTIZATION ?= f32
 RUN_TIME_SECONDS ?= 90
 SEARCH_LIMITS ?= 10 100 1000 10000 100000
 EF_SEARCH ?= 10 100 1000 10000 100000
+# Split of the HDF5 file the queries are taken from: train (vectors that are in the
+# index) or test (vectors that are not).
+QUERIES_FROM ?= train
+
+# Recall of the index, measured before the load: true | false. The ground truth
+# is of the dataset, see dataset.mk.
+RECALL ?= false
 
 # Qdrant collection optimizers config knobs.
 QDRANT_USE_OPTIMIZERS_CONFIG ?= false
@@ -27,7 +37,8 @@ QDRANT_DEFAULT_SEGMENT_NUMBER ?= 1
 SERVER_NUMA_NODE ?=
 LOAD_NUMA_NODE ?=
 
-# Results go to $(RESULTS_DIR)/<RUN_ID>/<engine>/[<RUN_LABEL>/]. RUN_ID is the
+# Results go to $(RESULTS_DIR)/<RUN_ID>/<dataset>/<engine>@<version>/
+# users-<n>[-<RUN_LABEL>]/<QUANTIZATION>/, the layout of experements/<RUN_ID>/results. RUN_ID is the
 # UTC start time of this `make` invocation; it is exported so every nested
 # $(MAKE) of a scenario writes under the same RUN_ID. RUN_LABEL is optional.
 ifndef RUN_ID
@@ -38,7 +49,7 @@ RUN_LABEL ?=
 
 # How the server under test is started: binary (downloaded executable on the
 # host) or docker (official image; storage stays inside the container).
-# import/bench always run as host binaries.
+# import/bench/utils always run as host binaries.
 SERVER_RUNTIME ?= binary
 CASPER_DOCKER_IMAGE ?= alexryzhickov/casper:$(CASPER_VERSION)
 QDRANT_DOCKER_IMAGE ?= qdrant/qdrant:$(QDRANT_VERSION)
@@ -47,37 +58,48 @@ QDRANT_DOCKER_IMAGE ?= qdrant/qdrant:$(QDRANT_VERSION)
 # SERVER_RUNTIME=docker.
 HWMON ?= true
 
+# The Python environment of recall.py is needed only with RECALL=true.
+RECALL_DEP := $(if $(filter true,$(RECALL)),$(RECALL_PYTHON))
+
 # The server binary is a prerequisite only when it is what we run.
 CASPER_SERVER_DEP := $(if $(filter docker,$(SERVER_RUNTIME)),,$(CASPER_BIN))
 QDRANT_SERVER_DEP := $(if $(filter docker,$(SERVER_RUNTIME)),,$(QDRANT_BIN))
 
 .PHONY: bench-casper bench-qdrant clean-storage clean-results
 
-bench-casper: $(CASPER_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN)
+bench-casper: $(CASPER_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN) $(UTILS_BIN) $(RECALL_DEP)
 	@HDF5=$(HDF5) RESULTS_DIR=$(RESULTS_DIR) LICENSE_TOKEN=$(LICENSE_TOKEN) \
-	 USERS=$(USERS) RUN_TIME_SECONDS=$(RUN_TIME_SECONDS) \
+	 QUANTIZATION="$(QUANTIZATION)" \
+	 USERS="$(USERS)" RUN_TIME_SECONDS=$(RUN_TIME_SECONDS) \
 	 SEARCH_LIMITS="$(SEARCH_LIMITS)" \
 	 EF_SEARCH="$(EF_SEARCH)" \
+	 QUERIES_FROM="$(QUERIES_FROM)" \
+	 RECALL="$(RECALL)" $(GT_ENV) \
 	 SERVER_NUMA_NODE="$(SERVER_NUMA_NODE)" \
 	 LOAD_NUMA_NODE="$(LOAD_NUMA_NODE)" \
 	 RUN_ID="$(RUN_ID)" \
 	 RUN_LABEL="$(RUN_LABEL)" \
 	 SERVER_RUNTIME="$(SERVER_RUNTIME)" \
 	 HWMON="$(HWMON)" \
+	 CASPER_VERSION="$(CASPER_VERSION)" \
 	 CASPER_DOCKER_IMAGE="$(CASPER_DOCKER_IMAGE)" \
 	 ./scripts/bench_casper.sh
 
-bench-qdrant: $(QDRANT_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN)
+bench-qdrant: $(QDRANT_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN) $(UTILS_BIN) $(RECALL_DEP)
 	@HDF5=$(HDF5) RESULTS_DIR=$(RESULTS_DIR) \
-	 USERS=$(USERS) RUN_TIME_SECONDS=$(RUN_TIME_SECONDS) \
+	 QUANTIZATION="$(QUANTIZATION)" \
+	 USERS="$(USERS)" RUN_TIME_SECONDS=$(RUN_TIME_SECONDS) \
 	 SEARCH_LIMITS="$(SEARCH_LIMITS)" \
 	 EF_SEARCH="$(EF_SEARCH)" \
+	 QUERIES_FROM="$(QUERIES_FROM)" \
+	 RECALL="$(RECALL)" $(GT_ENV) \
 	 SERVER_NUMA_NODE="$(SERVER_NUMA_NODE)" \
 	 LOAD_NUMA_NODE="$(LOAD_NUMA_NODE)" \
 	 RUN_ID="$(RUN_ID)" \
 	 RUN_LABEL="$(RUN_LABEL)" \
 	 SERVER_RUNTIME="$(SERVER_RUNTIME)" \
 	 HWMON="$(HWMON)" \
+	 QDRANT_VERSION="$(QDRANT_VERSION)" \
 	 QDRANT_DOCKER_IMAGE="$(QDRANT_DOCKER_IMAGE)" \
 	 QDRANT_USE_OPTIMIZERS_CONFIG="$(QDRANT_USE_OPTIMIZERS_CONFIG)" \
 	 QDRANT_DEFAULT_SEGMENT_NUMBER="$(QDRANT_DEFAULT_SEGMENT_NUMBER)" \
