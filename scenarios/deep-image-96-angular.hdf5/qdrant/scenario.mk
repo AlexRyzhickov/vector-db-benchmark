@@ -1,13 +1,25 @@
 # Qdrant on deep-image-96-angular. Each scenario is one server run, one
 # collection, one index, with all its settings. They are changed only here: a
 # scenario refuses to start when one is passed from outside.
-# `make scenario <name>` runs one, `make qdrant-scenario` all of them in this order.
-# A new scenario: a target <name> and its name in the list.
+# `make scenario <name>` runs one, `make qdrant-scenario` the base set in this order,
+# `make qdrant-scenario-with-parallel-writing` the set with writes during the load.
+# A new scenario: a target <name> and its name in one of the lists.
 
+# The base set.
 QDRANT_SCENARIOS := \
-	qdrant-f32 qdrant-i8 qdrant-f32-segments-1 qdrant-i8-segments-1 \
-	qdrant-f32-numa qdrant-i8-numa qdrant-f32-numa-segments-1 qdrant-i8-numa-segments-1 \
-	qdrant-f32-write-100 qdrant-i8-write-100
+	qdrant-f32 \
+	qdrant-i8 \
+	qdrant-f32-segments-1 \
+	qdrant-i8-segments-1 \
+	qdrant-f32-numa \
+	qdrant-i8-numa \
+	qdrant-f32-numa-segments-1 \
+	qdrant-i8-numa-segments-1
+
+# With writes during the load.
+QDRANT_SCENARIOS_WITH_PARALLEL_WRITING := \
+	qdrant-f32-write-100 \
+	qdrant-i8-write-100
 
 qdrant-f32: check-scenario
 	$(MAKE) bench-qdrant \

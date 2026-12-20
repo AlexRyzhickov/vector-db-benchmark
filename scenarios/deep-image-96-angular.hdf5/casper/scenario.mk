@@ -1,13 +1,21 @@
 # Casper on deep-image-96-angular. Each scenario is one server run, one
 # collection, one index, with all its settings. They are changed only here: a
 # scenario refuses to start when one is passed from outside.
-# `make scenario <name>` runs one, `make casper-scenario` all of them in this order.
-# A new scenario: a target <name> and its name in the list.
+# `make scenario <name>` runs one, `make casper-scenario` the base set in this order,
+# `make casper-scenario-with-parallel-writing` the set with writes during the load.
+# A new scenario: a target <name> and its name in one of the lists.
 
+# The base set.
 CASPER_SCENARIOS := \
-	casper-f32 casper-i8 \
-	casper-f32-numa casper-i8-numa \
-	casper-f32-write-100 casper-i8-write-100
+	casper-f32 \
+	casper-i8 \
+	casper-f32-numa \
+	casper-i8-numa
+
+# With writes during the load.
+CASPER_SCENARIOS_WITH_PARALLEL_WRITING := \
+	casper-f32-write-100 \
+	casper-i8-write-100
 
 casper-f32: check-scenario
 	$(MAKE) bench-casper \

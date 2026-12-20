@@ -1,5 +1,7 @@
 # make scenario <name> [<name>...]  — the named scenarios
-# make casper-scenario | qdrant-scenario | all-scenarios  — groups of them
+# make casper-scenario | qdrant-scenario | all-scenarios  — the base set
+# make casper-scenario-with-parallel-writing | qdrant-scenario-with-parallel-writing |
+#      all-scenarios-with-parallel-writing  — the set with writes during the load
 #
 # Scenarios of the dataset. The runs and all their settings are in
 #   scenarios/<dataset>/<engine>/scenario.mk
@@ -23,9 +25,13 @@ SCENARIO_OVERRIDES := $(strip $(foreach v,$(SCENARIO_SETTINGS),$(if $(filter com
 
 -include $(SCENARIO_FILES)
 
-SCENARIOS := $(strip $(CASPER_SCENARIOS) $(QDRANT_SCENARIOS))
+BASE_SCENARIOS := $(strip $(CASPER_SCENARIOS) $(QDRANT_SCENARIOS))
+SCENARIOS_WITH_PARALLEL_WRITING := $(strip $(CASPER_SCENARIOS_WITH_PARALLEL_WRITING) $(QDRANT_SCENARIOS_WITH_PARALLEL_WRITING))
+SCENARIOS := $(strip $(BASE_SCENARIOS) $(SCENARIOS_WITH_PARALLEL_WRITING))
 
-.PHONY: scenario all-scenarios casper-scenario qdrant-scenario check-scenario $(SCENARIOS)
+.PHONY: scenario all-scenarios casper-scenario qdrant-scenario \
+	all-scenarios-with-parallel-writing casper-scenario-with-parallel-writing qdrant-scenario-with-parallel-writing \
+	check-scenario $(SCENARIOS)
 
 check-scenario:
 ifneq ($(SCENARIO_OVERRIDES),)
@@ -33,6 +39,9 @@ ifneq ($(SCENARIO_OVERRIDES),)
 else
 	@:
 endif
+
+# One after another, also with -j: they share the ports and the server directory.
+.NOTPARALLEL:
 
 # The words after `scenario` are goals for make too, so make runs them itself;
 # here they are only checked against the list.
@@ -49,19 +58,26 @@ ifneq ($(SCENARIO_UNKNOWN),)
 $(error unknown scenario: $(SCENARIO_UNKNOWN). Names: $(SCENARIOS))
 endif
 
-# One after another, also with -j: they share the ports and the server directory.
-.NOTPARALLEL:
-
 scenario: check-scenario
 	@:
 endif
 
-# Groups.
+# The base set.
 all-scenarios: check-scenario
-	@$(MAKE) scenario $(SCENARIOS)
+	@$(MAKE) scenario $(BASE_SCENARIOS)
 
 casper-scenario: check-scenario
 	@$(MAKE) scenario $(CASPER_SCENARIOS)
 
 qdrant-scenario: check-scenario
 	@$(MAKE) scenario $(QDRANT_SCENARIOS)
+
+# With writes during the load.
+all-scenarios-with-parallel-writing: check-scenario
+	@$(MAKE) scenario $(SCENARIOS_WITH_PARALLEL_WRITING)
+
+casper-scenario-with-parallel-writing: check-scenario
+	@$(MAKE) scenario $(CASPER_SCENARIOS_WITH_PARALLEL_WRITING)
+
+qdrant-scenario-with-parallel-writing: check-scenario
+	@$(MAKE) scenario $(QDRANT_SCENARIOS_WITH_PARALLEL_WRITING)

@@ -108,9 +108,12 @@ A scenario is one server run with one index. It runs exactly as written in `scen
 
 ```bash
 make scenario qdrant-f32-segments-1   # one: qdrant-<f32|i8>[-numa][-segments-1], casper-<f32|i8>[-numa], <engine>-<f32|i8>-write-100
-make qdrant-scenario                  # all Qdrant scenarios, one after another
-make casper-scenario                  # all Casper scenarios
-make all-scenarios                    # all Casper scenarios, then all Qdrant ones
+make qdrant-scenario                  # the base set of Qdrant, one after another
+make casper-scenario                  # the base set of Casper
+make all-scenarios                    # the base sets: Casper, then Qdrant
+make qdrant-scenario-with-parallel-writing   # Qdrant with writes during the load
+make casper-scenario-with-parallel-writing   # Casper with writes during the load
+make all-scenarios-with-parallel-writing     # both, Casper first
 make scenario                         # list the names
 ```
 
