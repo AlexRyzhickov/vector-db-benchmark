@@ -1,7 +1,8 @@
 # make scenario <name> [<name>...]  — the named scenarios
-# make casper-scenario | qdrant-scenario | all-scenarios  — the base set
+# make casper-scenario | qdrant-scenario | all-base-scenarios  — the base set
 # make casper-scenario-with-parallel-writing | qdrant-scenario-with-parallel-writing |
 #      all-scenarios-with-parallel-writing  — the set with writes during the load
+# make all-scenarios  — both sets
 #
 # Scenarios of the dataset. The runs and all their settings are in
 #   scenarios/<dataset>/<engine>/scenario.mk
@@ -29,7 +30,7 @@ BASE_SCENARIOS := $(strip $(CASPER_SCENARIOS) $(QDRANT_SCENARIOS))
 SCENARIOS_WITH_PARALLEL_WRITING := $(strip $(CASPER_SCENARIOS_WITH_PARALLEL_WRITING) $(QDRANT_SCENARIOS_WITH_PARALLEL_WRITING))
 SCENARIOS := $(strip $(BASE_SCENARIOS) $(SCENARIOS_WITH_PARALLEL_WRITING))
 
-.PHONY: scenario all-scenarios casper-scenario qdrant-scenario \
+.PHONY: scenario all-scenarios all-base-scenarios casper-scenario qdrant-scenario \
 	all-scenarios-with-parallel-writing casper-scenario-with-parallel-writing qdrant-scenario-with-parallel-writing \
 	check-scenario $(SCENARIOS)
 
@@ -62,8 +63,12 @@ scenario: check-scenario
 	@:
 endif
 
-# The base set.
+# Both sets, the base one first.
 all-scenarios: check-scenario
+	@$(MAKE) scenario $(SCENARIOS)
+
+# The base set.
+all-base-scenarios: check-scenario
 	@$(MAKE) scenario $(BASE_SCENARIOS)
 
 casper-scenario: check-scenario
