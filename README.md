@@ -107,10 +107,14 @@ Everything tied to a dataset is in `scenarios/<dataset>/`: `dataset.mk` says whe
 A scenario is one server run with one index. It runs exactly as written in `scenario.mk`: passing a setting on the command line or through the environment is an error. For a one-off run with other settings use `make bench-casper` / `make bench-qdrant`.
 
 ```bash
-make scenario qdrant-f32-segments-1   # one: qdrant-<f32|i8>[-numa][-segments-1], casper-<f32|i8>[-numa]
-make qdrant-scenario                  # all Qdrant scenarios, one after another
-make casper-scenario                  # all Casper scenarios
-make all-scenarios                    # all Casper scenarios, then all Qdrant ones
+make scenario qdrant-f32-segments-1   # one: qdrant-<f32|i8>[-numa][-segments-1], casper-<f32|i8>[-numa], any of them with -write-100
+make qdrant-scenario                  # the base set of Qdrant, one after another
+make casper-scenario                  # the base set of Casper
+make all-base-scenarios               # the base sets: Casper, then Qdrant
+make qdrant-scenario-with-parallel-writing   # Qdrant with writes during the load
+make casper-scenario-with-parallel-writing   # Casper with writes during the load
+make all-scenarios-with-parallel-writing     # both, Casper first
+make all-scenarios                    # everything: the base sets, then the ones with writes
 make scenario                         # list the names
 ```
 
@@ -133,6 +137,27 @@ make recall-deps
 - Results: `recall.jsonl`, a line per `k`, next to the logs of every `users-<n>`, the output in `logs/<f32|i8>/recall.log`.
 
 In a scenario `RECALL` is set in `scenario.mk`, like everything else.
+
+### Writes During the Load
+
+With `WRITES=true` the bench writes `WRITE_RPS` (100 by default; an error without `WRITES=true`) new vectors every second while it searches, one per request, at a rate that does not depend on how fast the server answers. Every scenario of the base set has a twin with `-write-100` at the end of its name, the same but for the writes; its results are in the directory of the same name with `-write-100` at the end, e.g. `users-32-segments-1-write-100` to be compared with `users-32-segments-1`. The vectors are those of the query pool with noise added, under ids from 1000000000.
+
+Every `k=<k>.log` then ends with:
+
+```text
+Writes: ok=<n> failed=<n> (<%>) seconds=<s> RPS=<rate>
+Write latency (us): mean p50 p95 p99 p99.9 max
+Vectors: before=<n> after=<n> added=<n> written=<n> OK
+Index lag: <n> vectors at the end of the load, caught up in <s>s
+```
+
+- `Vectors` is what the server holds before and after the load. `MISMATCH` instead of `OK` means that it has not grown by the number of successful writes.
+- `Index lag` is how many acknowledged vectors a search could not find yet when the load ended. The next load starts once there are none, or after 120 seconds.
+- A write is acknowledged by both engines before it is in the index (`wait=false` for Qdrant).
+- `k=<k>.collection.jsonl` (Casper, `GET /collections/<name>`) and `k=<k>.telemetry.jsonl` (Qdrant, `GET /telemetry?details_level=4`) are what the engine says during the load: a line at the start, every 5 seconds and at the end, with the time of the request (`unix_ms`, as in `k=<k>.hw.csv`), how long it took (`took_ms`) and the whole `answer`, or the `error`.
+- `k=<k>.collection.json` is what the engine says about the collection after that load.
+- The collection grows from one load to the next. Recall is measured before the first of them.
+- Casper is created from `<f32|i8>-write.json`, where `max_size` leaves room for the new vectors.
 
 ### Overrides Example
 

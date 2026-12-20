@@ -139,6 +139,27 @@ check_queries_from() {
   fi
 }
 
+# Ids of the vectors written during the load: above those of the dataset, and a
+# range of its own for every load, so that each write adds a vector.
+WRITE_FIRST_ID=1000000000
+WRITE_IDS_PER_RUN=100000000
+
+check_writes() {
+  if [[ "$1" != "true" && "$1" != "false" ]]; then
+    echo "ERROR: WRITES must be 'true' or 'false', got '$1'" >&2
+    return 1
+  fi
+  # Or the searches would be measured without the writes that were asked for.
+  if [[ "$1" == "false" && -n "$2" && "$2" != "0" ]]; then
+    echo "ERROR: WRITE_RPS=$2 does nothing with WRITES=false, add WRITES=true" >&2
+    return 1
+  fi
+  if [[ "$1" == "true" && -n "$2" ]] && ! [[ "$2" =~ ^[1-9][0-9]*$ ]]; then
+    echo "ERROR: WRITE_RPS must be a positive number of writes per second, got '$2'" >&2
+    return 1
+  fi
+}
+
 # Check the list of USERS values and that nothing would be written over.
 check_run_dirs() {
   local users dir seen=" "

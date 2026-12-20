@@ -25,6 +25,10 @@ QUERIES_FROM ?= train
 # Recall of the index, measured before the load: true | false. The ground truth
 # is of the dataset, see dataset.mk.
 RECALL ?= false
+# Write new vectors during the load: true | false, and how many a second, 100 when
+# empty. WRITE_RPS without WRITES=true is an error.
+WRITES ?= false
+WRITE_RPS ?=
 
 # Qdrant collection optimizers config knobs.
 QDRANT_USE_OPTIMIZERS_CONFIG ?= false
@@ -75,6 +79,7 @@ bench-casper: $(CASPER_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN) $(UTILS_BIN) $(REC
 	 EF_SEARCH="$(EF_SEARCH)" \
 	 QUERIES_FROM="$(QUERIES_FROM)" \
 	 RECALL="$(RECALL)" $(GT_ENV) \
+	 WRITES="$(WRITES)" WRITE_RPS="$(WRITE_RPS)" \
 	 SERVER_NUMA_NODE="$(SERVER_NUMA_NODE)" \
 	 LOAD_NUMA_NODE="$(LOAD_NUMA_NODE)" \
 	 RUN_ID="$(RUN_ID)" \
@@ -93,6 +98,7 @@ bench-qdrant: $(QDRANT_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN) $(UTILS_BIN) $(REC
 	 EF_SEARCH="$(EF_SEARCH)" \
 	 QUERIES_FROM="$(QUERIES_FROM)" \
 	 RECALL="$(RECALL)" $(GT_ENV) \
+	 WRITES="$(WRITES)" WRITE_RPS="$(WRITE_RPS)" \
 	 SERVER_NUMA_NODE="$(SERVER_NUMA_NODE)" \
 	 LOAD_NUMA_NODE="$(LOAD_NUMA_NODE)" \
 	 RUN_ID="$(RUN_ID)" \

@@ -1,4 +1,6 @@
 mod latency;
+mod stats;
+mod writes;
 
 use casper_client::{CasperClient, SearchRequest};
 use goose::goose::GooseMethod;
@@ -11,11 +13,13 @@ use qdrant_client::Qdrant;
 use qdrant_client::qdrant::{SearchParamsBuilder, SearchPointsBuilder};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
+use stats::StatsSampler;
 use std::env;
 use std::fs::File as StdFile;
 use std::io::{BufReader, Read};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
+use writes::Writer;
 
 const DEFAULT_VECTOR_DIM: usize = 96;
 const DEFAULT_VECTOR_POOL_SIZE: usize = 100_000;
@@ -26,6 +30,9 @@ const DEFAULT_VECTOR_POOL_SEED: u64 = 1;
 const DEFAULT_USER_START_OFFSET: usize = 1009;
 const DEFAULT_USERS: usize = 32;
 const DEFAULT_RUN_TIME_SECONDS: usize = 90;
+/// Above the ids of any dataset, so that a write never replaces an imported vector.
+const DEFAULT_WRITE_FIRST_ID: u64 = 1_000_000_000;
+const DEFAULT_STATS_INTERVAL_SECONDS: u64 = 5;
 const DEFAULT_SEARCH_LIMIT: usize = 1000;
 const DEFAULT_OUTPUT_FORMAT: &str = "bin";
 const ALLOWED_OUTPUT_FORMATS: &[&str] = &["json", "bin"];
@@ -56,6 +63,9 @@ struct RunConfig {
     user_start_offset: usize,
     users: usize,
     run_time_seconds: usize,
+    /// New vectors written per second during the load, 0 = none.
+    write_rps: u64,
+    write_first_id: u64,
     search_limit: usize,
     output_format: String,
     backend: String,
@@ -69,6 +79,13 @@ struct RunConfig {
 
 fn read_env_usize_or_default(name: &str, default: usize) -> usize {
     env::var(name).ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(default)
+}
+
+fn read_env_u64(name: &str, default: u64) -> Result<u64, String> {
+    match env::var(name) {
+        Ok(v) if !v.is_empty() => v.parse().map_err(|_| format!("invalid {name} '{v}', expected unsigned integer")),
+        _ => Ok(default),
+    }
 }
 
 fn read_run_config() -> Result<RunConfig, String> {
@@ -111,6 +128,8 @@ fn read_run_config() -> Result<RunConfig, String> {
         users: read_env_usize_or_default("USERS", DEFAULT_USERS),
         run_time_seconds: read_env_usize_or_default("RUN_TIME_SECONDS", DEFAULT_RUN_TIME_SECONDS),
         search_limit: read_env_usize_or_default("SEARCH_LIMIT", DEFAULT_SEARCH_LIMIT),
+        write_rps: read_env_u64("WRITE_RPS", 0)?,
+        write_first_id: read_env_u64("WRITE_FIRST_ID", DEFAULT_WRITE_FIRST_ID)?,
         output_format,
         backend,
         ef_search,
@@ -389,17 +408,40 @@ async fn run_load_test() -> Result<(), GooseError> {
             });
         }
     };
-    GooseAttack::initialize()?
+    let attack = GooseAttack::initialize()?
         .register_scenario(scenario)
         .set_default(GooseDefault::Host, "http://localhost:7222")?
         .set_default(GooseDefault::Users, cfg.users)?
-        .set_default(GooseDefault::RunTime, cfg.run_time_seconds)?
-        .execute()
-        .await?;
+        .set_default(GooseDefault::RunTime, cfg.run_time_seconds)?;
+
+    let writes_failed = |detail: String| GooseError::InvalidOption {
+        option: "WRITE_RPS".to_string(),
+        value: cfg.write_rps.to_string(),
+        detail,
+    };
+    let writer = match cfg.write_rps {
+        0 => None,
+        rps => Some(Writer::start(rps, cfg.write_first_id).await.map_err(writes_failed)?),
+    };
+    let stats = start_stats_sampler()?;
+    attack.execute().await?;
+    if let Some(stats) = stats {
+        match stats.finish().await {
+            Ok(samples) => eprintln!("Engine stats: {samples} samples"),
+            Err(e) => eprintln!("WARNING: engine stats: {e}"),
+        }
+    }
+    let writes = match writer {
+        None => None,
+        Some(writer) => Some(writer.finish().await),
+    };
 
     match recorder().summary() {
         Some(summary) => eprintln!("\n{summary}"),
         None => eprintln!("\nWARNING: not all users have started, latency and RPS are not measured"),
+    }
+    if let Some(report) = writes {
+        eprintln!("{report}");
     }
     Ok(())
 }
@@ -512,6 +554,24 @@ async fn main() -> Result<(), GooseError> {
 
     eprintln!("All Goose load tests finished.");
     Ok(())
+}
+
+/// Off unless both `STATS_URL` and `STATS_PATH` are set.
+fn start_stats_sampler() -> Result<Option<StatsSampler>, GooseError> {
+    let var = |name| env::var(name).ok().filter(|v| !v.is_empty());
+    let (Some(url), Some(path)) = (var("STATS_URL"), var("STATS_PATH")) else {
+        return Ok(None);
+    };
+    let invalid = |detail: String| GooseError::InvalidOption {
+        option: "STATS_URL".to_string(),
+        value: url.clone(),
+        detail,
+    };
+    let interval = match read_env_u64("STATS_INTERVAL_SECONDS", DEFAULT_STATS_INTERVAL_SECONDS).map_err(invalid)? {
+        0 => return Err(invalid("STATS_INTERVAL_SECONDS must be > 0".to_string())),
+        seconds => Duration::from_secs(seconds),
+    };
+    StatsSampler::start(url.clone(), &path, interval).map(Some).map_err(invalid)
 }
 
 fn start_hw_sampler() -> Result<Option<bench::Handle>, GooseError> {

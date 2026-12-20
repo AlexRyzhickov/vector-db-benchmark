@@ -43,6 +43,10 @@ QUERIES_FROM="${QUERIES_FROM:-train}"
 # true = measure recall of the index before the load. How the ground truth is
 # built (GT_*) is in scenarios/<dataset>/dataset.mk; it is kept in $GT_DIR.
 RECALL="${RECALL:-false}"
+# true = write new vectors during the load, $WRITE_RPS a second (100 by default),
+# one per request. WRITE_RPS without WRITES=true is an error.
+WRITES="${WRITES:-false}"
+WRITE_RPS="${WRITE_RPS:-}"
 GT_DIR="${GT_DIR:-$PERF_DIR/gt}"
 GT_METRIC="${GT_METRIC:-}"
 GT_NORMALIZATION="${GT_NORMALIZATION:-}"
@@ -79,6 +83,10 @@ IMPORT_BIN="$PERF_DIR/bin/import"
 UTILS_BIN="$PERF_DIR/bin/utils"
 # Body of the create collection request, sent as it is.
 COLLECTION_FILE="$PERF_DIR/scenarios/$DATASET/casper/$QUANTIZATION.json"
+if [[ "$WRITES" == "true" ]]; then
+  # With a max_size that leaves room for the vectors written during the load.
+  COLLECTION_FILE="${COLLECTION_FILE%.json}-write.json"
+fi
 BENCH_BIN="$PERF_DIR/bin/bench"
 
 CASPER_PID=""
@@ -107,6 +115,8 @@ check_hwmon "$HWMON"
 check_quantization "$QUANTIZATION"
 check_queries_from "$QUERIES_FROM"
 check_recall "$RECALL"
+check_writes "$WRITES" "$WRITE_RPS"
+[[ "$WRITES" == "true" ]] && WRITE_RPS="${WRITE_RPS:-100}"
 if [[ "$SERVER_RUNTIME" == "docker" && "$HWMON" == "true" ]]; then
   log "hwmon disabled: not used with SERVER_RUNTIME=docker"
   HWMON=false
@@ -161,6 +171,8 @@ SEARCH_LIMITS=$SEARCH_LIMITS
 EF_SEARCH=$EF_SEARCH
 QUERIES_FROM=$QUERIES_FROM
 RECALL=$RECALL
+WRITES=$WRITES
+WRITE_RPS=$WRITE_RPS
 GT_METRIC=$GT_METRIC
 GT_NORMALIZATION=$GT_NORMALIZATION
 GT_QUERIES=$GT_QUERIES
@@ -269,6 +281,14 @@ run_goose() {
     # Empty HW_METRICS_PATH turns the sampler off in bench.
     local hw_path=""
     local hw_pid=""
+    # 0 turns the writes off in bench.
+    local write_rps=0
+    # What the engine says during the load, sampled by bench. Empty = off.
+    local stats_path=""
+    if [[ "$WRITES" == "true" ]]; then
+      write_rps="$WRITE_RPS"
+      stats_path="$out_dir/k=${k}.collection.jsonl"
+    fi
     if [[ "$HWMON" == "true" ]]; then
       hw_path="$out_dir/k=${k}.hw.csv"
       hw_pid="$CASPER_PID"
@@ -284,10 +304,18 @@ run_goose() {
     OUTPUT_FORMAT=bin \
     USERS="$users" \
     RUN_TIME_SECONDS="$RUN_TIME_SECONDS" \
+    WRITE_RPS="$write_rps" \
+    WRITE_FIRST_ID="$WRITE_FIRST_ID" \
+    STATS_URL="$CASPER_BASE_URL/collections/$CASPER_COLLECTION" \
+    STATS_PATH="$stats_path" \
     HW_METRICS_PATH="$hw_path" \
     HW_SERVER_PID="$hw_pid" \
       "${NUMA_LOAD[@]}" "$BENCH_BIN" --host "$CASPER_BASE_URL" --hatch-rate "$users" \
       2>&1 | tee "$out_file" || true
+    if [[ "$WRITES" == "true" ]]; then
+      WRITE_FIRST_ID=$((WRITE_FIRST_ID + WRITE_IDS_PER_RUN))
+      save_collection_info casper "$CASPER_BASE_URL" "$CASPER_COLLECTION" "$out_dir/k=${k}.collection.json"
+    fi
   done
 }
 
