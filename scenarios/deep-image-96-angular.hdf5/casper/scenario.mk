@@ -1,0 +1,77 @@
+# Casper on deep-image-96-angular. Each scenario is one server run, one
+# collection, one index, with all its settings. They are changed only here: a
+# scenario refuses to start when one is passed from outside.
+# `make scenario <name>` runs one, `make casper-scenario` all of them in this order.
+# A new scenario: a target <name> and its name in the list.
+
+CASPER_SCENARIOS := \
+	casper-f32 casper-i8 \
+	casper-f32-numa casper-i8-numa
+
+casper-f32: check-scenario
+	$(MAKE) bench-casper \
+	  QUANTIZATION=f32 \
+	  USERS="32 64 128" \
+	  SEARCH_LIMITS="10 100 1000 10000 100000" \
+	  EF_SEARCH="10 100 1000 10000 100000" \
+	  QUERIES_FROM=train \
+	  RECALL=true \
+	  RUN_TIME_SECONDS=90 \
+	  SERVER_RUNTIME=binary \
+	  HWMON=true \
+	  COOLDOWN_SECONDS=60 \
+	  IMPORT_BATCH_SIZE=500 \
+	  SERVER_NUMA_NODE= \
+	  LOAD_NUMA_NODE= \
+	  RUN_LABEL=
+
+casper-i8: check-scenario
+	$(MAKE) bench-casper \
+	  QUANTIZATION=i8 \
+	  USERS="32 64 128" \
+	  SEARCH_LIMITS="10 100 1000 10000 100000" \
+	  EF_SEARCH="10 100 1000 10000 100000" \
+	  QUERIES_FROM=train \
+	  RECALL=true \
+	  RUN_TIME_SECONDS=90 \
+	  SERVER_RUNTIME=binary \
+	  HWMON=true \
+	  COOLDOWN_SECONDS=60 \
+	  IMPORT_BATCH_SIZE=500 \
+	  SERVER_NUMA_NODE= \
+	  LOAD_NUMA_NODE= \
+	  RUN_LABEL=
+
+casper-f32-numa: check-scenario
+	$(MAKE) bench-casper \
+	  QUANTIZATION=f32 \
+	  USERS="32 64 128" \
+	  SEARCH_LIMITS="10 100 1000 10000 100000" \
+	  EF_SEARCH="10 100 1000 10000 100000" \
+	  QUERIES_FROM=train \
+	  RECALL=true \
+	  RUN_TIME_SECONDS=90 \
+	  SERVER_RUNTIME=binary \
+	  HWMON=true \
+	  COOLDOWN_SECONDS=60 \
+	  IMPORT_BATCH_SIZE=500 \
+	  SERVER_NUMA_NODE=1 \
+	  LOAD_NUMA_NODE=0 \
+	  RUN_LABEL=server1-load0
+
+casper-i8-numa: check-scenario
+	$(MAKE) bench-casper \
+	  QUANTIZATION=i8 \
+	  USERS="32 64 128" \
+	  SEARCH_LIMITS="10 100 1000 10000 100000" \
+	  EF_SEARCH="10 100 1000 10000 100000" \
+	  QUERIES_FROM=train \
+	  RECALL=true \
+	  RUN_TIME_SECONDS=90 \
+	  SERVER_RUNTIME=binary \
+	  HWMON=true \
+	  COOLDOWN_SECONDS=60 \
+	  IMPORT_BATCH_SIZE=500 \
+	  SERVER_NUMA_NODE=1 \
+	  LOAD_NUMA_NODE=0 \
+	  RUN_LABEL=server1-load0

@@ -1,0 +1,19 @@
+# What recall.py needs. `make recall-deps` installs it with Poetry into ./.venv,
+# where the bench scripts look for it.
+[project]
+name = "recall"
+version = "0.1.0"
+description = "Recall of a Casper or Qdrant index against exact nearest neighbours"
+requires-python = ">=3.10,<3.15"
+dependencies = [
+    # The last numpy for Python 3.10 has no wheels for the newest Python.
+    "numpy>=1.26,<2.3; python_version < '3.11'",
+    "numpy>=2.3.2; python_version >= '3.11'",
+    "h5py>=3.10",
+    "requests>=2.31",
+    # The exact search. Without it recall.py does the search by numpy, slower.
+    "faiss-cpu>=1.8",
+]
+
+[tool.poetry]
+package-mode = false

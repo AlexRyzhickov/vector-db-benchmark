@@ -4,22 +4,23 @@
 target/
 **/target/
 
-bench/target/
-import/target/
-
 *.hdf5
-# Experiment folders are named after the dataset (deep-image-96-angular.hdf5/)
-# and must stay tracked. Real dataset files elsewhere stay ignored.
+# Experiment and scenario folders are named after the dataset
+# (deep-image-96-angular.hdf5/) and must stay tracked. Real dataset files
+# elsewhere stay ignored.
 !experements/**/*.hdf5/
+!/scenarios/*.hdf5/
 *.tar.gz
 
 # Binaries are downloaded / built on demand (see Makefile), not stored in git.
 /casper/casper
 /qdrant/qdrant
-/bench/bench
-/bench/hwmon
-/import/import
+/bin/
 /.tools/
+
+# Ground truth for recall, computed on first use.
+/gt/
+/scripts/recall/.venv/
 
 .DS_Store
 

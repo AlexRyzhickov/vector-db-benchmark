@@ -3,14 +3,17 @@
 #   1. Wipe ./qdrant/ except the binary itself (SERVER_RUNTIME=binary only).
 #   2. Start Qdrant (HTTP 6333, gRPC 6334): ./qdrant/qdrant, or
 #      $QDRANT_DOCKER_IMAGE when SERVER_RUNTIME=docker.
-#   3. For each variant { f32 (no quantization), i8 }:
-#        - PUT /collections/<name> with the right config, load HDF5 via
-#          ./import/import (HTTP backend), wait until status=green.
-#        - For each k in $SEARCH_LIMITS run ./bench/bench (Qdrant
-#          backend, gRPC) and save its output to
-#          results/<RUN_ID>/qdrant/[<RUN_LABEL>/]<variant>/k=<k>.log.
-#        - DELETE the collection between variants so the next round starts
-#          clean (otherwise we'd be re-indexing on top of leftover data).
+#   3. For $QUANTIZATION, f32 (no quantization) or i8:
+#        - PUT /collections/<name> with scenarios/<dataset>/qdrant/<f32|i8>.json or
+#          <f32|i8>-segments-<n>.json as the body (copied to
+#          create_collection.json), load HDF5 via
+#          ./bin/import (HTTP backend), wait until status=green; with
+#          one target segment, until one segment holds all points, indexed.
+#        - For each number of users in $USERS, on that one collection: save
+#          GET /collections/{name} to collection.json, then for each k in
+#          $SEARCH_LIMITS run ./bin/bench (Qdrant backend, gRPC) and save
+#          its output to
+#          results/<RUN_ID>/<dataset>/qdrant@<version>/users-<n>[-<RUN_LABEL>]/<f32|i8>/k=<k>.log.
 #   4. Stop Qdrant.
 
 set -euo pipefail
@@ -20,19 +23,42 @@ PERF_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
 HDF5="${HDF5:-$PERF_DIR/deep-image-96-angular.hdf5}"
+# The file name is the name of the dataset: it picks the collection settings
+# (scenarios/<dataset>/) and the results directory.
+DATASET="$(basename "$HDF5")"
+# Version of the server under test, checked once it has started.
+QDRANT_VERSION="${QDRANT_VERSION:?ERROR: QDRANT_VERSION env var is required}"
+QDRANT_VERSION="${QDRANT_VERSION#v}"
 RESULTS_DIR="${RESULTS_DIR:-$PERF_DIR/results}"
+# One or more numbers of users, e.g. "32 64 128". All of them are measured on
+# the same index, built once.
 USERS="${USERS:-32}"
+# f32 (no quantization) or i8. One run builds one collection.
+QUANTIZATION="${QUANTIZATION:-f32}"
 RUN_TIME_SECONDS="${RUN_TIME_SECONDS:-90}"
 SEARCH_LIMITS="${SEARCH_LIMITS:-10 100 1000}"
 EF_SEARCH="${EF_SEARCH:-10 100 1000}"
-# Pause after index build so CPU temperature settles before load test
+# Split of the HDF5 file the search queries are taken from: train (the vectors that
+# are in the index) or test (vectors that are not).
+QUERIES_FROM="${QUERIES_FROM:-train}"
+# true = measure recall of the index before the load. How the ground truth is
+# built (GT_*) is in scenarios/<dataset>/dataset.mk; it is kept in $GT_DIR.
+RECALL="${RECALL:-false}"
+GT_DIR="${GT_DIR:-$PERF_DIR/gt}"
+GT_METRIC="${GT_METRIC:-}"
+GT_NORMALIZATION="${GT_NORMALIZATION:-}"
+GT_QUERIES="${GT_QUERIES:-}"
+GT_K="${GT_K:-}"
+# Pause after the index build and between two USERS values, so that the CPU
+# temperature settles before the load test
 COOLDOWN_SECONDS="${COOLDOWN_SECONDS:-60}"
 # NUMA pinning: pin Qdrant + import to one socket and bench to the other so
 # the load generator never steals CPU/cache from the server under test.
 # Empty = no pinning (single-socket machines, laptops).
 SERVER_NUMA_NODE="${SERVER_NUMA_NODE:-}"
 LOAD_NUMA_NODE="${LOAD_NUMA_NODE:-}"
-# Results go to results/<RUN_ID>/qdrant/[<RUN_LABEL>/]. RUN_ID is one per
+# Results go to results/<RUN_ID>/<dataset>/qdrant@<version>/users-<n>[-<RUN_LABEL>]/<QUANTIZATION>/,
+# the server and import logs to .../qdrant@<version>/logs[-<RUN_LABEL>]/<QUANTIZATION>/. RUN_ID is one per
 # `make` invocation (a whole scenario shares it); a new one is made here when
 # the script is run directly. RUN_LABEL is optional.
 RUN_ID="${RUN_ID:-$(date -u +%Y%m%dT%H%M%SZ)}"
@@ -43,25 +69,36 @@ QDRANT_DOCKER_IMAGE="${QDRANT_DOCKER_IMAGE:-}"
 # Hardware sampler inside bench (k=<k>.hw.csv). Optional with
 # SERVER_RUNTIME=binary, always off with SERVER_RUNTIME=docker.
 HWMON="${HWMON:-true}"
-# Add optimizers_config only when this flag is enabled.
+# Create the collection with optimizers_config, from <f32|i8>-segments-<n>.json
+# instead of <f32|i8>.json, only when this flag is enabled.
 USE_OPTIMIZERS_CONFIG="${QDRANT_USE_OPTIMIZERS_CONFIG:-false}"
-# Target number of segments for optimizers_config.default_segment_number.
+# Target number of segments, <n> in the file name. A new one needs its own files.
+# With one, max_segment_size (KB) is above the whole train split (~3.75M KB): by
+# default a segment is capped per indexing thread, and one target segment ends up
+# as several.
 DEFAULT_SEGMENT_NUMBER="${QDRANT_DEFAULT_SEGMENT_NUMBER:-1}"
 
 QDRANT_COLLECTION="test_collection"
 QDRANT_BASE_URL="http://localhost:6333"
 GRPC_URL="http://localhost:6334"
-IMPORT_BATCH_SIZE="${IMPORT_BATCH_SIZE:-512}"
+IMPORT_BATCH_SIZE="${IMPORT_BATCH_SIZE:-500}"
 
 QDRANT_DIR="$PERF_DIR/qdrant"
 QDRANT_BIN="$QDRANT_DIR/qdrant"
-IMPORT_BIN="$PERF_DIR/import/import"
-BENCH_BIN="$PERF_DIR/bench/bench"
+IMPORT_BIN="$PERF_DIR/bin/import"
+UTILS_BIN="$PERF_DIR/bin/utils"
+# Body of the create collection request, sent as it is.
+COLLECTION_FILE="$PERF_DIR/scenarios/$DATASET/qdrant/$QUANTIZATION.json"
+if [[ "$USE_OPTIMIZERS_CONFIG" == "true" ]]; then
+  COLLECTION_FILE="${COLLECTION_FILE%.json}-segments-$DEFAULT_SEGMENT_NUMBER.json"
+fi
+BENCH_BIN="$PERF_DIR/bin/bench"
 
 QDRANT_PID=""
 QDRANT_CONTAINER=""
-RUN_ROOT="$RESULTS_DIR/$RUN_ID/qdrant${RUN_LABEL:+/$RUN_LABEL}"
-LOGS_DIR="$RUN_ROOT/logs"
+ENGINE_DIR="$RESULTS_DIR/$RUN_ID/$DATASET/qdrant@$QDRANT_VERSION"
+LOGS_DIR="$ENGINE_DIR/logs${RUN_LABEL:+-$RUN_LABEL}/$QUANTIZATION"
+read -ra USERS_LIST <<< "$USERS"
 
 cleanup() {
   if [[ "$SERVER_RUNTIME" == "docker" ]]; then
@@ -80,11 +117,15 @@ else
   : "${QDRANT_DOCKER_IMAGE:?ERROR: QDRANT_DOCKER_IMAGE is required for SERVER_RUNTIME=docker}"
 fi
 check_hwmon "$HWMON"
+check_quantization "$QUANTIZATION"
+check_queries_from "$QUERIES_FROM"
+check_recall "$RECALL"
 if [[ "$SERVER_RUNTIME" == "docker" && "$HWMON" == "true" ]]; then
   log "hwmon disabled: not used with SERVER_RUNTIME=docker"
   HWMON=false
 fi
 [[ -x "$IMPORT_BIN" ]] || { echo "ERROR: missing executable $IMPORT_BIN" >&2; exit 1; }
+[[ -x "$UTILS_BIN" ]] || { echo "ERROR: missing executable $UTILS_BIN" >&2; exit 1; }
 [[ -x "$BENCH_BIN"  ]] || { echo "ERROR: missing executable $BENCH_BIN"  >&2; exit 1; }
 [[ -f "$HDF5"       ]] || { echo "ERROR: HDF5 dataset not found at $HDF5" >&2; exit 1; }
 if [[ "$USE_OPTIMIZERS_CONFIG" != "true" && "$USE_OPTIMIZERS_CONFIG" != "false" ]]; then
@@ -98,11 +139,10 @@ if [[ "$USE_OPTIMIZERS_CONFIG" == "true" ]]; then
   fi
 fi
 
+check_collection_file "$COLLECTION_FILE"
+
 # Every run gets its own directory; never write over an earlier one.
-if [[ -e "$RUN_ROOT" ]]; then
-  echo "ERROR: $RUN_ROOT already exists; pick another RUN_ID or RUN_LABEL" >&2
-  exit 1
-fi
+check_run_dirs ${USERS_LIST[@]+"${USERS_LIST[@]}"}
 
 # Resolve NUMA prefixes once. Arrays so the empty case = no prefix.
 if [[ "$SERVER_RUNTIME" == "docker" ]]; then
@@ -118,22 +158,36 @@ read -ra NUMA_LOAD   < <(numa_prefix "$LOAD_NUMA_NODE")
 [[ ${#NUMA_LOAD[@]}   -gt 0 ]] && log "Bench/import pinned to NUMA node $LOAD_NUMA_NODE"
 
 # --- 1. clean ---------------------------------------------------------------
-log "Results: $RUN_ROOT"
+log "Results: $ENGINE_DIR (quantization: $QUANTIZATION, users: ${USERS_LIST[*]})"
 if [[ "$SERVER_RUNTIME" == "binary" ]]; then
   log "Cleaning $QDRANT_DIR (keeping only 'qdrant' binary)"
   clean_dir "$QDRANT_DIR" "qdrant"
 fi
 
 mkdir -p "$LOGS_DIR"
-write_host_info "$RUN_ROOT/hardware.txt"
-log "Host info: $RUN_ROOT/hardware.txt"
-cat >"$RUN_ROOT/run.env" <<EOF
+BENCH_VERSION="$(bench_version "$PERF_DIR")"
+log "Bench version: $BENCH_VERSION"
+for users in "${USERS_LIST[@]}"; do
+  dir="$(run_dir "$users")"
+  mkdir -p "$dir"
+  write_host_info "$dir/hardware.txt"
+  printf '%s\n' "$BENCH_VERSION" >"$dir/bench_version.txt"
+  cat >"$dir/run.env" <<EOF
 RUN_ID=$RUN_ID
 RUN_LABEL=$RUN_LABEL
-USERS=$USERS
+DATASET=$DATASET
+QDRANT_VERSION=$QDRANT_VERSION
+QUANTIZATION=$QUANTIZATION
+USERS=$users
 RUN_TIME_SECONDS=$RUN_TIME_SECONDS
 SEARCH_LIMITS=$SEARCH_LIMITS
 EF_SEARCH=$EF_SEARCH
+QUERIES_FROM=$QUERIES_FROM
+RECALL=$RECALL
+GT_METRIC=$GT_METRIC
+GT_NORMALIZATION=$GT_NORMALIZATION
+GT_QUERIES=$GT_QUERIES
+GT_K=$GT_K
 SERVER_NUMA_NODE=$SERVER_NUMA_NODE
 LOAD_NUMA_NODE=$LOAD_NUMA_NODE
 QDRANT_USE_OPTIMIZERS_CONFIG=$USE_OPTIMIZERS_CONFIG
@@ -142,6 +196,12 @@ SERVER_RUNTIME=$SERVER_RUNTIME
 HWMON=$HWMON
 QDRANT_DOCKER_IMAGE=$([[ "$SERVER_RUNTIME" == "docker" ]] && echo "$QDRANT_DOCKER_IMAGE" || true)
 EOF
+done
+
+# Before the server starts: the search takes the whole machine.
+if [[ "$RECALL" == "true" ]]; then
+  compute_ground_truth 2>&1 | tee "$LOGS_DIR/recall.log"
+fi
 
 # --- 2. start Qdrant --------------------------------------------------------
 if [[ "$SERVER_RUNTIME" == "docker" ]]; then
@@ -169,75 +229,14 @@ fi
 # Qdrant's root returns version info on HTTP 200 once it's accepting connections.
 wait_for_http "$QDRANT_BASE_URL/readyz" "Qdrant HTTP" 60 || \
   wait_for_http "$QDRANT_BASE_URL/"      "Qdrant HTTP" 60
+check_server_version qdrant "$QDRANT_VERSION" "$QDRANT_CONTAINER"
 
-# --- 3. per-variant runs ----------------------------------------------------
-build_optimizers_config_block() {
-  if [[ "$USE_OPTIMIZERS_CONFIG" != "true" ]]; then
-    return 0
-  fi
-  cat <<EOF
-,
-  "optimizers_config": {
-    "default_segment_number": $DEFAULT_SEGMENT_NUMBER
-  }
-EOF
-}
-
-create_collection_no_quant() {
-  log "Creating Qdrant collection '$QDRANT_COLLECTION' (no quantization)"
-  local body
-  local optimizers_config_block
-  optimizers_config_block="$(build_optimizers_config_block)"
-  body=$(cat <<EOF
-{
-  "vectors": { "size": 96, "distance": "Dot" },
-  "hnsw_config": {
-    "m": 16,
-    "ef_construct": 200,
-    "full_scan_threshold": 10000,
-    "max_indexing_threads": 0,
-    "on_disk": false
-  }$optimizers_config_block
-}
-EOF
-)
+# --- 3. collection, index, load ---------------------------------------------
+create_collection() {
+  log "Creating Qdrant collection '$QDRANT_COLLECTION' from $COLLECTION_FILE"
   curl -fsS -X PUT -H 'Content-Type: application/json' \
-    -d "$body" "$QDRANT_BASE_URL/collections/$QDRANT_COLLECTION" >/dev/null
-}
-
-create_collection_i8() {
-  log "Creating Qdrant collection '$QDRANT_COLLECTION' (int8 scalar quantization)"
-  local body
-  local optimizers_config_block
-  optimizers_config_block="$(build_optimizers_config_block)"
-  body=$(cat <<EOF
-{
-  "vectors": { "size": 96, "distance": "Dot" },
-  "hnsw_config": {
-    "m": 16,
-    "ef_construct": 200,
-    "full_scan_threshold": 10000,
-    "max_indexing_threads": 0,
-    "on_disk": false
-  },
-  "quantization_config": {
-    "scalar": {
-      "type": "int8",
-      "quantile": 0.99,
-      "always_ram": true
-    }
-  }$optimizers_config_block
-}
-EOF
-)
-  curl -fsS -X PUT -H 'Content-Type: application/json' \
-    -d "$body" "$QDRANT_BASE_URL/collections/$QDRANT_COLLECTION" >/dev/null
-}
-
-delete_collection() {
-  log "Deleting Qdrant collection '$QDRANT_COLLECTION'"
-  curl -fsS -X DELETE -H 'Content-Type: application/json' \
-    "$QDRANT_BASE_URL/collections/$QDRANT_COLLECTION" >/dev/null || true
+    --data-binary "@$COLLECTION_FILE" \
+    "$QDRANT_BASE_URL/collections/$QDRANT_COLLECTION" >/dev/null
 }
 
 import_data() {
@@ -253,12 +252,23 @@ import_data() {
     | tee "$LOGS_DIR/import.log"
 }
 
+wait_ready() {
+  local one_segment=()
+  if [[ "$USE_OPTIMIZERS_CONFIG" == "true" && "$DEFAULT_SEGMENT_NUMBER" == 1 ]]; then
+    # Merging everything into one segment takes longer than the default timeout.
+    one_segment=(--one-segment --telemetry-out "$LOGS_DIR/qdrant.telemetry.json" --interval 5 --timeout 14400)
+  fi
+  log "Waiting for the $QUANTIZATION collection to be ready"
+  "$UTILS_BIN" wait-ready --backend qdrant --base-url "$QDRANT_BASE_URL" --collection "$QDRANT_COLLECTION" \
+    ${one_segment[@]+"${one_segment[@]}"}
+}
+
 run_goose() {
-  local variant="$1"
-  local out_dir="$RUN_ROOT/$variant"
+  local users="$1"
+  local out_dir
+  out_dir="$(run_dir "$users")"
   local limits=()
   local ef_values=()
-  mkdir -p "$out_dir"
   read -ra limits <<< "$SEARCH_LIMITS"
   read -ra ef_values <<< "$EF_SEARCH"
   if [[ ${#limits[@]} -ne ${#ef_values[@]} ]]; then
@@ -267,6 +277,11 @@ run_goose() {
     echo "  EF_SEARCH='$EF_SEARCH'" >&2
     exit 1
   fi
+  cp "$COLLECTION_FILE" "$out_dir/create_collection.json"
+  if [[ -f "$LOGS_DIR/recall.jsonl" ]]; then
+    cp "$LOGS_DIR/recall.jsonl" "$out_dir/recall.jsonl"
+  fi
+  save_collection_info qdrant "$QDRANT_BASE_URL" "$QDRANT_COLLECTION" "$out_dir/collection.json"
   for i in "${!limits[@]}"; do
     local k="${limits[$i]}"
     local ef="${ef_values[$i]}"
@@ -278,41 +293,46 @@ run_goose() {
       hw_path="$out_dir/k=${k}.hw.csv"
       hw_pid="$QDRANT_PID"
     fi
-    log "Goose run: variant=$variant k=$k ef_search=$ef users=$USERS run_time=${RUN_TIME_SECONDS}s"
+    log "Goose run: quantization=$QUANTIZATION k=$k ef_search=$ef queries=$QUERIES_FROM users=$users run_time=${RUN_TIME_SECONDS}s"
     BACKEND=qdrant \
     POOL_SOURCE=hdf5 \
     POOL_PATH="$HDF5" \
     POOL_SIZE=100000 \
-    POOL_DATASET=train \
+    POOL_DATASET="$QUERIES_FROM" \
     SEARCH_LIMIT="$k" \
     OUTPUT_FORMAT=bin \
     HNSW_EF="$ef" \
     QDRANT_URL="$GRPC_URL" \
     QDRANT_COLLECTION="$QDRANT_COLLECTION" \
-    USERS="$USERS" \
+    USERS="$users" \
     RUN_TIME_SECONDS="$RUN_TIME_SECONDS" \
     HW_METRICS_PATH="$hw_path" \
     HW_SERVER_PID="$hw_pid" \
-      "${NUMA_LOAD[@]}" "$BENCH_BIN" --host "$GRPC_URL" --hatch-rate "$USERS" \
+      "${NUMA_LOAD[@]}" "$BENCH_BIN" --host "$GRPC_URL" --hatch-rate "$users" \
       2>&1 | tee "$out_file" || true
   done
 }
 
-# Variant 1: no quantization
-create_collection_no_quant
+# Every USERS value, one after another, against the index just built.
+run_goose_all_users() {
+  local i
+  for i in "${!USERS_LIST[@]}"; do
+    if ((i > 0)); then
+      log "Cooldown ${COOLDOWN_SECONDS}s — before the next number of users"
+      sleep "$COOLDOWN_SECONDS"
+    fi
+    run_goose "${USERS_LIST[$i]}"
+  done
+}
+
+create_collection
 import_data
-wait_for_qdrant_green "$QDRANT_BASE_URL" "$QDRANT_COLLECTION"
+wait_ready
+if [[ "$RECALL" == "true" ]]; then
+  measure_recall qdrant "$QDRANT_BASE_URL" "$QDRANT_COLLECTION"
+fi
 log "Cooldown ${COOLDOWN_SECONDS}s — letting CPU settle after index build"
 sleep "$COOLDOWN_SECONDS"
-run_goose "f32"
+run_goose_all_users
 
-# Variant 2: int8 scalar quantization — start from a clean collection.
-delete_collection
-create_collection_i8
-import_data
-wait_for_qdrant_green "$QDRANT_BASE_URL" "$QDRANT_COLLECTION"
-log "Cooldown ${COOLDOWN_SECONDS}s — letting CPU settle after index build"
-sleep "$COOLDOWN_SECONDS"
-run_goose "i8"
-
-log "Qdrant bench complete. Results: $RUN_ROOT/"
+log "Qdrant bench complete. Results: $ENGINE_DIR/"
