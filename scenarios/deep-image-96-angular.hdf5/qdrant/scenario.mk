@@ -18,7 +18,7 @@ qdrant-f32: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
-	  WRITE_RPS=0 \
+	  WRITES=false \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -37,7 +37,7 @@ qdrant-i8: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
-	  WRITE_RPS=0 \
+	  WRITES=false \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -57,7 +57,7 @@ qdrant-f32-segments-1: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
-	  WRITE_RPS=0 \
+	  WRITES=false \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -77,7 +77,7 @@ qdrant-i8-segments-1: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
-	  WRITE_RPS=0 \
+	  WRITES=false \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -96,7 +96,7 @@ qdrant-f32-numa: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
-	  WRITE_RPS=0 \
+	  WRITES=false \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -115,7 +115,7 @@ qdrant-i8-numa: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
-	  WRITE_RPS=0 \
+	  WRITES=false \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -135,7 +135,7 @@ qdrant-f32-numa-segments-1: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
-	  WRITE_RPS=0 \
+	  WRITES=false \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -155,7 +155,7 @@ qdrant-i8-numa-segments-1: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
-	  WRITE_RPS=0 \
+	  WRITES=false \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -175,6 +175,7 @@ qdrant-f32-write-100: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
+	  WRITES=true \
 	  WRITE_RPS=100 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \

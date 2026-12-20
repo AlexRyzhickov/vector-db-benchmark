@@ -144,9 +144,13 @@ check_queries_from() {
 WRITE_FIRST_ID=1000000000
 WRITE_IDS_PER_RUN=100000000
 
-check_write_rps() {
-  if ! [[ "$1" =~ ^(0|[1-9][0-9]*)$ ]]; then
-    echo "ERROR: WRITE_RPS must be a number of writes per second, 0 for none, got '$1'" >&2
+check_writes() {
+  if [[ "$1" != "true" && "$1" != "false" ]]; then
+    echo "ERROR: WRITES must be 'true' or 'false', got '$1'" >&2
+    return 1
+  fi
+  if [[ "$1" == "true" ]] && ! [[ "$2" =~ ^[1-9][0-9]*$ ]]; then
+    echo "ERROR: WRITE_RPS must be a positive number of writes per second, got '$2'" >&2
     return 1
   fi
 }
