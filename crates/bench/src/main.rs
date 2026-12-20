@@ -1,4 +1,5 @@
 mod latency;
+mod writes;
 
 use casper_client::{CasperClient, SearchRequest};
 use goose::goose::GooseMethod;
@@ -16,6 +17,7 @@ use std::fs::File as StdFile;
 use std::io::{BufReader, Read};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
+use writes::Writer;
 
 const DEFAULT_VECTOR_DIM: usize = 96;
 const DEFAULT_VECTOR_POOL_SIZE: usize = 100_000;
@@ -26,6 +28,8 @@ const DEFAULT_VECTOR_POOL_SEED: u64 = 1;
 const DEFAULT_USER_START_OFFSET: usize = 1009;
 const DEFAULT_USERS: usize = 32;
 const DEFAULT_RUN_TIME_SECONDS: usize = 90;
+/// Above the ids of any dataset, so that a write never replaces an imported vector.
+const DEFAULT_WRITE_FIRST_ID: u64 = 1_000_000_000;
 const DEFAULT_SEARCH_LIMIT: usize = 1000;
 const DEFAULT_OUTPUT_FORMAT: &str = "bin";
 const ALLOWED_OUTPUT_FORMATS: &[&str] = &["json", "bin"];
@@ -56,6 +60,9 @@ struct RunConfig {
     user_start_offset: usize,
     users: usize,
     run_time_seconds: usize,
+    /// New vectors written per second during the load, 0 = none.
+    write_rps: u64,
+    write_first_id: u64,
     search_limit: usize,
     output_format: String,
     backend: String,
@@ -69,6 +76,13 @@ struct RunConfig {
 
 fn read_env_usize_or_default(name: &str, default: usize) -> usize {
     env::var(name).ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(default)
+}
+
+fn read_env_u64(name: &str, default: u64) -> Result<u64, String> {
+    match env::var(name) {
+        Ok(v) if !v.is_empty() => v.parse().map_err(|_| format!("invalid {name} '{v}', expected unsigned integer")),
+        _ => Ok(default),
+    }
 }
 
 fn read_run_config() -> Result<RunConfig, String> {
@@ -111,6 +125,8 @@ fn read_run_config() -> Result<RunConfig, String> {
         users: read_env_usize_or_default("USERS", DEFAULT_USERS),
         run_time_seconds: read_env_usize_or_default("RUN_TIME_SECONDS", DEFAULT_RUN_TIME_SECONDS),
         search_limit: read_env_usize_or_default("SEARCH_LIMIT", DEFAULT_SEARCH_LIMIT),
+        write_rps: read_env_u64("WRITE_RPS", 0)?,
+        write_first_id: read_env_u64("WRITE_FIRST_ID", DEFAULT_WRITE_FIRST_ID)?,
         output_format,
         backend,
         ef_search,
@@ -389,17 +405,33 @@ async fn run_load_test() -> Result<(), GooseError> {
             });
         }
     };
-    GooseAttack::initialize()?
+    let attack = GooseAttack::initialize()?
         .register_scenario(scenario)
         .set_default(GooseDefault::Host, "http://localhost:7222")?
         .set_default(GooseDefault::Users, cfg.users)?
-        .set_default(GooseDefault::RunTime, cfg.run_time_seconds)?
-        .execute()
-        .await?;
+        .set_default(GooseDefault::RunTime, cfg.run_time_seconds)?;
+
+    let writes_failed = |detail: String| GooseError::InvalidOption {
+        option: "WRITE_RPS".to_string(),
+        value: cfg.write_rps.to_string(),
+        detail,
+    };
+    let writer = match cfg.write_rps {
+        0 => None,
+        rps => Some(Writer::start(rps, cfg.write_first_id).await.map_err(writes_failed)?),
+    };
+    attack.execute().await?;
+    let writes = match writer {
+        None => None,
+        Some(writer) => Some(writer.finish().await),
+    };
 
     match recorder().summary() {
         Some(summary) => eprintln!("\n{summary}"),
         None => eprintln!("\nWARNING: not all users have started, latency and RPS are not measured"),
+    }
+    if let Some(report) = writes {
+        eprintln!("{report}");
     }
     Ok(())
 }

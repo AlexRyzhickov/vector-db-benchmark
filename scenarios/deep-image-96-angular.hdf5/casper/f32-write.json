@@ -1,0 +1,14 @@
+{
+  "dim": 96,
+  "max_size": 11000000,
+  "index": {
+    "hnsw": {
+      "metric": "inner-product",
+      "quantization": "f32",
+      "m": 16,
+      "m0": 32,
+      "ef_construction": 200
+    },
+    "normalization": true
+  }
+}

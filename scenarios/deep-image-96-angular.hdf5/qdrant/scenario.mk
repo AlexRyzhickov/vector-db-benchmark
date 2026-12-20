@@ -6,7 +6,8 @@
 
 QDRANT_SCENARIOS := \
 	qdrant-f32 qdrant-i8 qdrant-f32-segments-1 qdrant-i8-segments-1 \
-	qdrant-f32-numa qdrant-i8-numa qdrant-f32-numa-segments-1 qdrant-i8-numa-segments-1
+	qdrant-f32-numa qdrant-i8-numa qdrant-f32-numa-segments-1 qdrant-i8-numa-segments-1 \
+	qdrant-f32-write-100
 
 qdrant-f32: check-scenario
 	$(MAKE) bench-qdrant \
@@ -17,6 +18,7 @@ qdrant-f32: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
+	  WRITE_RPS=0 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -35,6 +37,7 @@ qdrant-i8: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
+	  WRITE_RPS=0 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -54,6 +57,7 @@ qdrant-f32-segments-1: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
+	  WRITE_RPS=0 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -73,6 +77,7 @@ qdrant-i8-segments-1: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
+	  WRITE_RPS=0 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -91,6 +96,7 @@ qdrant-f32-numa: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
+	  WRITE_RPS=0 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -109,6 +115,7 @@ qdrant-i8-numa: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
+	  WRITE_RPS=0 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -128,6 +135,7 @@ qdrant-f32-numa-segments-1: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
+	  WRITE_RPS=0 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -147,6 +155,7 @@ qdrant-i8-numa-segments-1: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
+	  WRITE_RPS=0 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -155,3 +164,23 @@ qdrant-i8-numa-segments-1: check-scenario
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
 	  RUN_LABEL=server1-load0-segments-1
+
+# f32 with 100 new vectors written every second during the load.
+qdrant-f32-write-100: check-scenario
+	$(MAKE) bench-qdrant \
+	  QUANTIZATION=f32 \
+	  QDRANT_USE_OPTIMIZERS_CONFIG=false \
+	  USERS="32 64 128" \
+	  SEARCH_LIMITS="10 100 1000 10000 100000" \
+	  EF_SEARCH="10 100 1000 10000 100000" \
+	  QUERIES_FROM=train \
+	  RECALL=true \
+	  WRITE_RPS=100 \
+	  RUN_TIME_SECONDS=90 \
+	  SERVER_RUNTIME=binary \
+	  HWMON=true \
+	  COOLDOWN_SECONDS=60 \
+	  IMPORT_BATCH_SIZE=500 \
+	  SERVER_NUMA_NODE= \
+	  LOAD_NUMA_NODE= \
+	  RUN_LABEL=write-100

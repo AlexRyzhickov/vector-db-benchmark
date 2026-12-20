@@ -55,6 +55,7 @@ help:
 	@echo "  EF_SEARCH=$(EF_SEARCH)"
 	@echo "  QUERIES_FROM=$(QUERIES_FROM)  (train | test — where the queries come from)"
 	@echo "  RECALL=$(RECALL)  (true | false — measure recall once the index is built)"
+	@echo "  WRITE_RPS=$(WRITE_RPS)  (new vectors written every second during the load, 0 = none)"
 	@echo "  GT_DIR=$(GT_DIR)  (ground truth, computed once and kept)"
 	@echo "  GT_METRIC=$(GT_METRIC) GT_NORMALIZATION=$(GT_NORMALIZATION) GT_QUERIES=$(GT_QUERIES) GT_K=$(GT_K)  (how it is built, from scenarios/<dataset>/dataset.mk)"
 	@echo "  QDRANT_USE_OPTIMIZERS_CONFIG=$(QDRANT_USE_OPTIMIZERS_CONFIG)"

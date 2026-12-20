@@ -6,7 +6,8 @@
 
 CASPER_SCENARIOS := \
 	casper-f32 casper-i8 \
-	casper-f32-numa casper-i8-numa
+	casper-f32-numa casper-i8-numa \
+	casper-f32-write-100
 
 casper-f32: check-scenario
 	$(MAKE) bench-casper \
@@ -16,6 +17,7 @@ casper-f32: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
+	  WRITE_RPS=0 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -33,6 +35,7 @@ casper-i8: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
+	  WRITE_RPS=0 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -50,6 +53,7 @@ casper-f32-numa: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
+	  WRITE_RPS=0 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -67,6 +71,7 @@ casper-i8-numa: check-scenario
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
 	  RECALL=true \
+	  WRITE_RPS=0 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -75,3 +80,23 @@ casper-i8-numa: check-scenario
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
 	  RUN_LABEL=server1-load0
+
+# f32 with 100 new vectors written every second during the load.
+# The collection is f32-write.json: max_size leaves room for them.
+casper-f32-write-100: check-scenario
+	$(MAKE) bench-casper \
+	  QUANTIZATION=f32 \
+	  USERS="32 64 128" \
+	  SEARCH_LIMITS="10 100 1000 10000 100000" \
+	  EF_SEARCH="10 100 1000 10000 100000" \
+	  QUERIES_FROM=train \
+	  RECALL=true \
+	  WRITE_RPS=100 \
+	  RUN_TIME_SECONDS=90 \
+	  SERVER_RUNTIME=binary \
+	  HWMON=true \
+	  COOLDOWN_SECONDS=60 \
+	  IMPORT_BATCH_SIZE=500 \
+	  SERVER_NUMA_NODE= \
+	  LOAD_NUMA_NODE= \
+	  RUN_LABEL=write-100
