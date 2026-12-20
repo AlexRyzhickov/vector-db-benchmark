@@ -136,7 +136,7 @@ In a scenario `RECALL` is set in `scenario.mk`, like everything else.
 
 ### Writes During the Load
 
-With `WRITES=true` the bench writes `WRITE_RPS` (100) new vectors every second while it searches, one per request, at a rate that does not depend on how fast the server answers. The scenarios are `casper-f32-write-100` and `qdrant-f32-write-100`; their results are in `users-<n>-write-100`, to be compared with `users-<n>`. The vectors are those of the query pool with noise added, under ids from 1000000000.
+With `WRITES=true` the bench writes `WRITE_RPS` (100 by default; an error without `WRITES=true`) new vectors every second while it searches, one per request, at a rate that does not depend on how fast the server answers. The scenarios are `casper-f32-write-100` and `qdrant-f32-write-100`; their results are in `users-<n>-write-100`, to be compared with `users-<n>`. The vectors are those of the query pool with noise added, under ids from 1000000000.
 
 Every `k=<k>.log` then ends with:
 

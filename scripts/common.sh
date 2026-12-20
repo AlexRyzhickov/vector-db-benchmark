@@ -149,7 +149,12 @@ check_writes() {
     echo "ERROR: WRITES must be 'true' or 'false', got '$1'" >&2
     return 1
   fi
-  if [[ "$1" == "true" ]] && ! [[ "$2" =~ ^[1-9][0-9]*$ ]]; then
+  # Or the searches would be measured without the writes that were asked for.
+  if [[ "$1" == "false" && -n "$2" && "$2" != "0" ]]; then
+    echo "ERROR: WRITE_RPS=$2 does nothing with WRITES=false, add WRITES=true" >&2
+    return 1
+  fi
+  if [[ "$1" == "true" && -n "$2" ]] && ! [[ "$2" =~ ^[1-9][0-9]*$ ]]; then
     echo "ERROR: WRITE_RPS must be a positive number of writes per second, got '$2'" >&2
     return 1
   fi

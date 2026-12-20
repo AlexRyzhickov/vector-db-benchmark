@@ -56,7 +56,7 @@ help:
 	@echo "  QUERIES_FROM=$(QUERIES_FROM)  (train | test — where the queries come from)"
 	@echo "  RECALL=$(RECALL)  (true | false — measure recall once the index is built)"
 	@echo "  WRITES=$(WRITES)  (true | false — write new vectors during the load)"
-	@echo "  WRITE_RPS=$(WRITE_RPS)  (how many a second, with WRITES=true)"
+	@echo "  WRITE_RPS=$(WRITE_RPS)  (how many a second, 100 when empty; needs WRITES=true)"
 	@echo "  GT_DIR=$(GT_DIR)  (ground truth, computed once and kept)"
 	@echo "  GT_METRIC=$(GT_METRIC) GT_NORMALIZATION=$(GT_NORMALIZATION) GT_QUERIES=$(GT_QUERIES) GT_K=$(GT_K)  (how it is built, from scenarios/<dataset>/dataset.mk)"
 	@echo "  QDRANT_USE_OPTIMIZERS_CONFIG=$(QDRANT_USE_OPTIMIZERS_CONFIG)"

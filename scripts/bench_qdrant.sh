@@ -44,9 +44,10 @@ QUERIES_FROM="${QUERIES_FROM:-train}"
 # true = measure recall of the index before the load. How the ground truth is
 # built (GT_*) is in scenarios/<dataset>/dataset.mk; it is kept in $GT_DIR.
 RECALL="${RECALL:-false}"
-# true = write new vectors during the load, $WRITE_RPS a second, one per request.
+# true = write new vectors during the load, $WRITE_RPS a second (100 by default),
+# one per request. WRITE_RPS without WRITES=true is an error.
 WRITES="${WRITES:-false}"
-WRITE_RPS="${WRITE_RPS:-100}"
+WRITE_RPS="${WRITE_RPS:-}"
 GT_DIR="${GT_DIR:-$PERF_DIR/gt}"
 GT_METRIC="${GT_METRIC:-}"
 GT_NORMALIZATION="${GT_NORMALIZATION:-}"
@@ -124,6 +125,7 @@ check_quantization "$QUANTIZATION"
 check_queries_from "$QUERIES_FROM"
 check_recall "$RECALL"
 check_writes "$WRITES" "$WRITE_RPS"
+[[ "$WRITES" == "true" ]] && WRITE_RPS="${WRITE_RPS:-100}"
 if [[ "$SERVER_RUNTIME" == "docker" && "$HWMON" == "true" ]]; then
   log "hwmon disabled: not used with SERVER_RUNTIME=docker"
   HWMON=false
@@ -189,7 +191,7 @@ EF_SEARCH=$EF_SEARCH
 QUERIES_FROM=$QUERIES_FROM
 RECALL=$RECALL
 WRITES=$WRITES
-WRITE_RPS=$([[ "$WRITES" == "true" ]] && echo "$WRITE_RPS" || true)
+WRITE_RPS=$WRITE_RPS
 GT_METRIC=$GT_METRIC
 GT_NORMALIZATION=$GT_NORMALIZATION
 GT_QUERIES=$GT_QUERIES
