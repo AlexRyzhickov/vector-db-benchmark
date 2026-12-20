@@ -299,7 +299,12 @@ run_goose() {
     local hw_pid=""
     # 0 turns the writes off in bench.
     local write_rps=0
-    [[ "$WRITES" == "true" ]] && write_rps="$WRITE_RPS"
+    # What the engine says during the load, sampled by bench. Empty = off.
+    local stats_path=""
+    if [[ "$WRITES" == "true" ]]; then
+      write_rps="$WRITE_RPS"
+      stats_path="$out_dir/k=${k}.telemetry.jsonl"
+    fi
     if [[ "$HWMON" == "true" ]]; then
       hw_path="$out_dir/k=${k}.hw.csv"
       hw_pid="$QDRANT_PID"
@@ -319,6 +324,8 @@ run_goose() {
     RUN_TIME_SECONDS="$RUN_TIME_SECONDS" \
     WRITE_RPS="$write_rps" \
     WRITE_FIRST_ID="$WRITE_FIRST_ID" \
+    STATS_URL="$QDRANT_BASE_URL/telemetry?details_level=4" \
+    STATS_PATH="$stats_path" \
     HW_METRICS_PATH="$hw_path" \
     HW_SERVER_PID="$hw_pid" \
       "${NUMA_LOAD[@]}" "$BENCH_BIN" --host "$GRPC_URL" --hatch-rate "$users" \

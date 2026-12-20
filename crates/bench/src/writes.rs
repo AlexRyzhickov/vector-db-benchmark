@@ -17,7 +17,7 @@ use casper_client::{BatchUpdateRequest, UpsertOperation};
 const CATCH_UP_TIMEOUT: Duration = Duration::from_secs(120);
 const CATCH_UP_POLL: Duration = Duration::from_millis(200);
 /// Length of the noise relative to the vector it is added to.
-const NOISE: f64 = 0.3;
+const NOISE: f64 = 0.2;
 const ERRORS_PRINTED: u64 = 5;
 
 /// How many vectors the collection holds, and how many of them a search can find.

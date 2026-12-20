@@ -1,4 +1,5 @@
 mod latency;
+mod stats;
 mod writes;
 
 use casper_client::{CasperClient, SearchRequest};
@@ -12,6 +13,7 @@ use qdrant_client::Qdrant;
 use qdrant_client::qdrant::{SearchParamsBuilder, SearchPointsBuilder};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
+use stats::StatsSampler;
 use std::env;
 use std::fs::File as StdFile;
 use std::io::{BufReader, Read};
@@ -30,6 +32,7 @@ const DEFAULT_USERS: usize = 32;
 const DEFAULT_RUN_TIME_SECONDS: usize = 90;
 /// Above the ids of any dataset, so that a write never replaces an imported vector.
 const DEFAULT_WRITE_FIRST_ID: u64 = 1_000_000_000;
+const DEFAULT_STATS_INTERVAL_SECONDS: u64 = 5;
 const DEFAULT_SEARCH_LIMIT: usize = 1000;
 const DEFAULT_OUTPUT_FORMAT: &str = "bin";
 const ALLOWED_OUTPUT_FORMATS: &[&str] = &["json", "bin"];
@@ -420,7 +423,14 @@ async fn run_load_test() -> Result<(), GooseError> {
         0 => None,
         rps => Some(Writer::start(rps, cfg.write_first_id).await.map_err(writes_failed)?),
     };
+    let stats = start_stats_sampler()?;
     attack.execute().await?;
+    if let Some(stats) = stats {
+        match stats.finish().await {
+            Ok(samples) => eprintln!("Engine stats: {samples} samples"),
+            Err(e) => eprintln!("WARNING: engine stats: {e}"),
+        }
+    }
     let writes = match writer {
         None => None,
         Some(writer) => Some(writer.finish().await),
@@ -544,6 +554,24 @@ async fn main() -> Result<(), GooseError> {
 
     eprintln!("All Goose load tests finished.");
     Ok(())
+}
+
+/// Off unless both `STATS_URL` and `STATS_PATH` are set.
+fn start_stats_sampler() -> Result<Option<StatsSampler>, GooseError> {
+    let var = |name| env::var(name).ok().filter(|v| !v.is_empty());
+    let (Some(url), Some(path)) = (var("STATS_URL"), var("STATS_PATH")) else {
+        return Ok(None);
+    };
+    let invalid = |detail: String| GooseError::InvalidOption {
+        option: "STATS_URL".to_string(),
+        value: url.clone(),
+        detail,
+    };
+    let interval = match read_env_u64("STATS_INTERVAL_SECONDS", DEFAULT_STATS_INTERVAL_SECONDS).map_err(invalid)? {
+        0 => return Err(invalid("STATS_INTERVAL_SECONDS must be > 0".to_string())),
+        seconds => Duration::from_secs(seconds),
+    };
+    StatsSampler::start(url.clone(), &path, interval).map(Some).map_err(invalid)
 }
 
 fn start_hw_sampler() -> Result<Option<bench::Handle>, GooseError> {

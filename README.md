@@ -154,6 +154,7 @@ Index lag: <n> vectors at the end of the load, caught up in <s>s
 - `Vectors` is what the server holds before and after the load. `MISMATCH` instead of `OK` means that it has not grown by the number of successful writes.
 - `Index lag` is how many acknowledged vectors a search could not find yet when the load ended. The next load starts once there are none, or after 120 seconds.
 - A write is acknowledged by both engines before it is in the index (`wait=false` for Qdrant).
+- `k=<k>.collection.jsonl` (Casper, `GET /collections/<name>`) and `k=<k>.telemetry.jsonl` (Qdrant, `GET /telemetry?details_level=4`) are what the engine says during the load: a line at the start, every 5 seconds and at the end, with the time of the request (`unix_ms`, as in `k=<k>.hw.csv`), how long it took (`took_ms`) and the whole `answer`, or the `error`.
 - `k=<k>.collection.json` is what the engine says about the collection after that load.
 - The collection grows from one load to the next. Recall is measured before the first of them.
 - Casper is created from `<f32|i8>-write.json`, where `max_size` leaves room for the new vectors.
