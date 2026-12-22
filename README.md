@@ -140,18 +140,18 @@ In a scenario `RECALL` is set in `scenario.mk`, like everything else.
 
 ### Writes During the Load
 
-With `WRITES=true` the bench writes `WRITE_RPS` (100 by default; an error without `WRITES=true`) new vectors every second while it searches, one per request, at a rate that does not depend on how fast the server answers. Every scenario of the base set has a twin with `-write-100` at the end of its name, the same but for the writes; its results are in the directory of the same name with `-write-100` at the end, e.g. `users-32-segments-1-write-100` to be compared with `users-32-segments-1`. The vectors are those of the query pool with noise added, under ids from 1000000000.
+With `WRITES=true` the bench sends `WRITE_RPS` requests every second (100 by default) of `WRITE_BATCH_SIZE` new vectors each (1 by default) while it searches, e.g. `WRITE_RPS=20 WRITE_BATCH_SIZE=5` is 100 vectors a second; either without `WRITES=true` is an error. The rate does not depend on how fast the server answers. Every scenario of the base set has a twin with `-write-100` at the end of its name, the same but for the writes; its results are in the directory of the same name with `-write-100` at the end, e.g. `users-32-segments-1-write-100` to be compared with `users-32-segments-1`. The vectors are those of the query pool with noise added, under ids from `WRITE_FIRST_ID` (1000000000 by default); every load (each k of each `USERS`) takes `WRITE_IDS_PER_RUN` ids of its own (100000000 by default), so that each write adds a vector. A load must not write more than that, `WRITE_RPS × WRITE_BATCH_SIZE × RUN_TIME_SECONDS`, or it overwrites the vectors of the next one. Either without `WRITES=true` is an error.
 
 Every `k=<k>.log` then ends with:
 
 ```text
-Writes: ok=<n> failed=<n> (<%>) seconds=<s> RPS=<rate>
+Writes: ok=<requests> failed=<requests> (<%>) seconds=<s> RPS=<requests/s> batch=<n> vectors=<n> vectors/s=<rate>
 Write latency (us): mean p50 p95 p99 p99.9 max
 Vectors: before=<n> after=<n> added=<n> written=<n> OK
 Index lag: <n> vectors at the end of the load, caught up in <s>s
 ```
 
-- `Vectors` is what the server holds before and after the load. `MISMATCH` instead of `OK` means that it has not grown by the number of successful writes.
+- `Vectors` is what the server holds before and after the load. `MISMATCH` instead of `OK` means that it has not grown by the vectors of the successful requests.
 - `Index lag` is how many acknowledged vectors a search could not find yet when the load ended. The next load starts once there are none, or after 120 seconds.
 - A write is acknowledged by both engines before it is in the index (`wait=false` for Qdrant).
 - `k=<k>.collection.jsonl` (Casper, `GET /collections/<name>`) and `k=<k>.telemetry.jsonl` (Qdrant, `GET /telemetry?details_level=4`) are what the engine says during the load: a line at the start, every 5 seconds and at the end, with the time of the request (`unix_ms`, as in `k=<k>.hw.csv`), how long it took (`took_ms`) and the whole `answer`, or the `error`.

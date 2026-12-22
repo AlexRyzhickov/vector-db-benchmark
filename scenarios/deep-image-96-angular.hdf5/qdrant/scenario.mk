@@ -195,6 +195,7 @@ qdrant-f32-write-100: check-scenario
 	  RECALL=true \
 	  WRITES=true \
 	  WRITE_RPS=100 \
+	  WRITE_BATCH_SIZE=1 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -215,6 +216,7 @@ qdrant-i8-write-100: check-scenario
 	  RECALL=true \
 	  WRITES=true \
 	  WRITE_RPS=100 \
+	  WRITE_BATCH_SIZE=1 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -236,6 +238,7 @@ qdrant-f32-segments-1-write-100: check-scenario
 	  RECALL=true \
 	  WRITES=true \
 	  WRITE_RPS=100 \
+	  WRITE_BATCH_SIZE=1 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -257,6 +260,7 @@ qdrant-i8-segments-1-write-100: check-scenario
 	  RECALL=true \
 	  WRITES=true \
 	  WRITE_RPS=100 \
+	  WRITE_BATCH_SIZE=1 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -277,6 +281,7 @@ qdrant-f32-numa-write-100: check-scenario
 	  RECALL=true \
 	  WRITES=true \
 	  WRITE_RPS=100 \
+	  WRITE_BATCH_SIZE=1 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -297,6 +302,7 @@ qdrant-i8-numa-write-100: check-scenario
 	  RECALL=true \
 	  WRITES=true \
 	  WRITE_RPS=100 \
+	  WRITE_BATCH_SIZE=1 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -318,6 +324,7 @@ qdrant-f32-numa-segments-1-write-100: check-scenario
 	  RECALL=true \
 	  WRITES=true \
 	  WRITE_RPS=100 \
+	  WRITE_BATCH_SIZE=1 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -339,6 +346,7 @@ qdrant-i8-numa-segments-1-write-100: check-scenario
 	  RECALL=true \
 	  WRITES=true \
 	  WRITE_RPS=100 \
+	  WRITE_BATCH_SIZE=1 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \

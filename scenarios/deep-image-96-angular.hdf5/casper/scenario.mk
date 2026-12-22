@@ -103,6 +103,7 @@ casper-f32-write-100: check-scenario
 	  RECALL=true \
 	  WRITES=true \
 	  WRITE_RPS=100 \
+	  WRITE_BATCH_SIZE=1 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -122,6 +123,7 @@ casper-i8-write-100: check-scenario
 	  RECALL=true \
 	  WRITES=true \
 	  WRITE_RPS=100 \
+	  WRITE_BATCH_SIZE=1 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -141,6 +143,7 @@ casper-f32-numa-write-100: check-scenario
 	  RECALL=true \
 	  WRITES=true \
 	  WRITE_RPS=100 \
+	  WRITE_BATCH_SIZE=1 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
@@ -160,6 +163,7 @@ casper-i8-numa-write-100: check-scenario
 	  RECALL=true \
 	  WRITES=true \
 	  WRITE_RPS=100 \
+	  WRITE_BATCH_SIZE=1 \
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \

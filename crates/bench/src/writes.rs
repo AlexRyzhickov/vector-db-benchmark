@@ -1,5 +1,5 @@
-//! Background writes during the load: new vectors, one per request, at a constant
-//! rate, and a check that the collection has grown by exactly what was written.
+//! Background writes during the load: requests of new vectors, `batch` in each, at a
+//! constant rate, and a check that the collection has grown by exactly what was written.
 
 use std::time::{Duration, Instant};
 
@@ -47,17 +47,20 @@ async fn count() -> Result<Count, String> {
 
 /// Both engines answer once the write is accepted into the WAL, before it is in
 /// the index: this is all Casper does, and `wait(false)` of Qdrant.
-async fn write(id: u64, vector: Vec<f32>) -> Result<(), String> {
+/// One request, the vectors of `ids`.
+async fn write(ids: std::ops::Range<u64>) -> Result<(), String> {
     let cfg = run_config();
+    let pool = vector_pool();
     if cfg.backend == "casper" {
         let request = BatchUpdateRequest {
-            upserts: vec![UpsertOperation { id, vector }],
+            upserts: ids.map(|id| UpsertOperation { id, vector: new_vector(pool, id) }).collect(),
             delete: Vec::new(),
         };
         return casper_client().batch_update(&cfg.casper_collection, request).await.map_err(|e| e.to_string());
     }
-    let point = PointStruct::new(id, vector, qdrant_client::Payload::default());
-    let request = UpsertPointsBuilder::new(&cfg.qdrant_collection, vec![point]).wait(false);
+    let points: Vec<PointStruct> =
+        ids.map(|id| PointStruct::new(id, new_vector(pool, id), qdrant_client::Payload::default())).collect();
+    let request = UpsertPointsBuilder::new(&cfg.qdrant_collection, points).wait(false);
     qdrant_client().upsert_points(request).await.map(|_| ()).map_err(|e| e.to_string())
 }
 
@@ -79,9 +82,12 @@ fn new_vector(pool: &[Vec<f64>], id: u64) -> Vec<f32> {
 }
 
 struct Written {
-    /// Successful writes only, microseconds from the moment each was due.
+    /// Successful requests only, microseconds from the moment each was due.
     latency: Histogram<u64>,
+    /// Requests.
     failed: u64,
+    /// Vectors in each request.
+    batch: u64,
     elapsed: Duration,
 }
 
@@ -92,12 +98,16 @@ pub struct Writer {
 }
 
 impl Writer {
-    /// Counts the vectors and starts writing `rps` a second, with ids from `first_id`.
-    pub async fn start(rps: u64, first_id: u64) -> Result<Writer, String> {
+    /// Counts the vectors and starts sending `rps` requests a second of `batch`
+    /// vectors each, with ids from `first_id`.
+    pub async fn start(rps: u64, batch: u64, first_id: u64) -> Result<Writer, String> {
         let before = count().await?;
-        eprintln!("Writes: {rps} per second, ids from {first_id}; vectors in the collection: {}", before.stored);
+        eprintln!(
+            "Writes: {rps} requests per second, {batch} vectors in each, ids from {first_id}; vectors in the collection: {}",
+            before.stored
+        );
         let (stop, stopped) = oneshot::channel();
-        let task = tokio::spawn(write_until(rps, first_id, stopped));
+        let task = tokio::spawn(write_until(rps, batch, first_id, stopped));
         Ok(Writer { before, stop, task })
     }
 
@@ -106,7 +116,7 @@ impl Writer {
     pub async fn finish(self) -> String {
         let _ = self.stop.send(());
         let written = self.task.await.expect("the writer does not panic");
-        let expected = self.before.stored + written.latency.len();
+        let expected = self.before.stored + written.latency.len() * written.batch;
 
         let loaded = Instant::now();
         let mut lag = None;
@@ -128,7 +138,7 @@ impl Writer {
 
 /// The rate does not depend on how fast the server answers: every write is sent
 /// when it is due, whether or not the earlier ones have been answered.
-async fn write_until(rps: u64, first_id: u64, mut stopped: oneshot::Receiver<()>) -> Written {
+async fn write_until(rps: u64, batch: u64, first_id: u64, mut stopped: oneshot::Receiver<()>) -> Written {
     let started = Instant::now();
     let mut timer = tokio::time::interval(Duration::from_secs(1) / rps as u32);
     let mut requests = JoinSet::new();
@@ -137,12 +147,12 @@ async fn write_until(rps: u64, first_id: u64, mut stopped: oneshot::Receiver<()>
         tokio::select! {
             _ = &mut stopped => break,
             due = timer.tick() => {
-                let this = id;
+                let ids = id..id + batch;
                 requests.spawn(async move {
-                    let result = write(this, new_vector(vector_pool(), this)).await;
+                    let result = write(ids).await;
                     (due.elapsed(), result)
                 });
-                id += 1;
+                id += batch;
             }
         }
     }
@@ -161,7 +171,7 @@ async fn write_until(rps: u64, first_id: u64, mut stopped: oneshot::Receiver<()>
             }
         }
     }
-    Written { latency, failed, elapsed }
+    Written { latency, failed, batch, elapsed }
 }
 
 fn report(written: &Written, before: Count, after: Result<Count, String>, lag: u64, caught_up: bool, waited: Duration) -> String {
@@ -170,9 +180,12 @@ fn report(written: &Written, before: Count, after: Result<Count, String>, lag: u
     let failed_percent = if total == 0 { 0.0 } else { 100.0 * written.failed as f64 / total as f64 };
     let seconds = written.elapsed.as_secs_f64();
     let mut lines = vec![format!(
-        "Writes: ok={ok} failed={} ({failed_percent:.2}%) seconds={seconds:.1} RPS={:.2}",
+        "Writes: ok={ok} failed={} ({failed_percent:.2}%) seconds={seconds:.1} RPS={:.2} batch={} vectors={} vectors/s={:.2}",
         written.failed,
-        ok as f64 / seconds
+        ok as f64 / seconds,
+        written.batch,
+        ok * written.batch,
+        (ok * written.batch) as f64 / seconds
     )];
     if ok > 0 {
         let p = |q| written.latency.value_at_quantile(q);
@@ -190,12 +203,14 @@ fn report(written: &Written, before: Count, after: Result<Count, String>, lag: u
     let after = match after {
         Ok(after) => after,
         Err(e) => {
-            lines.push(format!("Vectors: before={} after=unknown written={ok} NOT CHECKED: {e}", before.stored));
+            let written = ok * written.batch;
+            lines.push(format!("Vectors: before={} after=unknown written={written} NOT CHECKED: {e}", before.stored));
             return lines.join("\n");
         }
     };
     let added = after.stored as i64 - before.stored as i64;
-    // A write that failed on our side, by a timeout, may still have been applied.
+    // A request that failed on our side, by a timeout, may still have been applied.
+    let (ok, total) = (ok * written.batch, total * written.batch);
     let matches = added >= ok as i64 && added <= total as i64;
     lines.push(format!(
         "Vectors: before={} after={} added={added} written={ok} {}",
@@ -215,19 +230,24 @@ fn report(written: &Written, before: Count, after: Result<Count, String>, lag: u
 mod tests {
     use super::*;
 
-    fn written(ok: u64, failed: u64) -> Written {
+    fn written(ok: u64, failed: u64, batch: u64) -> Written {
         let mut latency = Histogram::new(3).unwrap();
         (0..ok).for_each(|_| latency.record(1000).unwrap());
         Written {
             latency,
             failed,
+            batch,
             elapsed: Duration::from_secs(10),
         }
     }
 
     fn vectors_line(ok: u64, failed: u64, after: u64) -> String {
+        vectors_line_of(ok, failed, 1, after)
+    }
+
+    fn vectors_line_of(ok: u64, failed: u64, batch: u64, after: u64) -> String {
         let count = |n| Count { stored: n, visible: n };
-        let text = report(&written(ok, failed), count(100), Ok(count(after)), 0, true, Duration::ZERO);
+        let text = report(&written(ok, failed, batch), count(100), Ok(count(after)), 0, true, Duration::ZERO);
         text.lines().find(|l| l.starts_with("Vectors:")).unwrap().to_string()
     }
 
@@ -239,6 +259,14 @@ mod tests {
         assert!(vectors_line(50, 2, 152).ends_with("OK"), "a failed write may have been applied");
         assert!(vectors_line(50, 2, 153).ends_with("MISMATCH"));
         assert!(vectors_line(0, 0, 90).ends_with("MISMATCH"));
+    }
+
+    #[test]
+    fn a_request_writes_a_batch() {
+        assert_eq!(vectors_line_of(50, 0, 10, 600), "Vectors: before=100 after=600 added=500 written=500 OK");
+        assert!(vectors_line_of(50, 0, 10, 599).ends_with("MISMATCH"));
+        assert!(vectors_line_of(50, 2, 10, 620).ends_with("OK"), "a failed request may have been applied");
+        assert!(vectors_line_of(50, 2, 10, 621).ends_with("MISMATCH"));
     }
 
     #[test]
