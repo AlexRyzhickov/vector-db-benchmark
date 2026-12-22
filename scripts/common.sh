@@ -139,11 +139,13 @@ check_queries_from() {
   fi
 }
 
-# Ids of the vectors written during the load: above those of the dataset, and a
-# range of its own for every load, so that each write adds a vector.
-WRITE_FIRST_ID=1000000000
-WRITE_IDS_PER_RUN=100000000
+# Ids of the vectors written during the load, when WRITE_FIRST_ID and
+# WRITE_IDS_PER_RUN are empty: above those of the dataset, and a range of its own
+# for every load, so that each write adds a vector.
+DEFAULT_WRITE_FIRST_ID=1000000000
+DEFAULT_WRITE_IDS_PER_RUN=100000000
 
+# check_writes WRITES WRITE_RPS WRITE_BATCH_SIZE WRITE_FIRST_ID WRITE_IDS_PER_RUN
 check_writes() {
   if [[ "$1" != "true" && "$1" != "false" ]]; then
     echo "ERROR: WRITES must be 'true' or 'false', got '$1'" >&2
@@ -164,6 +166,22 @@ check_writes() {
   fi
   if [[ "$1" == "true" && -n "$3" ]] && ! [[ "$3" =~ ^[1-9][0-9]*$ ]]; then
     echo "ERROR: WRITE_BATCH_SIZE must be a positive number of vectors per request, got '$3'" >&2
+    return 1
+  fi
+  if [[ "$1" == "false" && -n "$4" ]]; then
+    echo "ERROR: WRITE_FIRST_ID=$4 does nothing with WRITES=false, add WRITES=true" >&2
+    return 1
+  fi
+  if [[ "$1" == "false" && -n "$5" ]]; then
+    echo "ERROR: WRITE_IDS_PER_RUN=$5 does nothing with WRITES=false, add WRITES=true" >&2
+    return 1
+  fi
+  if [[ "$1" == "true" && -n "$4" ]] && ! [[ "$4" =~ ^(0|[1-9][0-9]*)$ ]]; then
+    echo "ERROR: WRITE_FIRST_ID must be a non-negative id, got '$4'" >&2
+    return 1
+  fi
+  if [[ "$1" == "true" && -n "$5" ]] && ! [[ "$5" =~ ^[1-9][0-9]*$ ]]; then
+    echo "ERROR: WRITE_IDS_PER_RUN must be a positive number of ids, got '$5'" >&2
     return 1
   fi
 }

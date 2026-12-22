@@ -63,6 +63,8 @@ help:
 	@echo "  WRITES=$(WRITES)  (true | false — write new vectors during the load)"
 	@echo "  WRITE_RPS=$(WRITE_RPS)  (requests a second, 100 when empty; needs WRITES=true)"
 	@echo "  WRITE_BATCH_SIZE=$(WRITE_BATCH_SIZE)  (vectors in a request, 1 when empty; needs WRITES=true)"
+	@echo "  WRITE_FIRST_ID=$(WRITE_FIRST_ID)  (id of the first vector written, 1000000000 when empty; needs WRITES=true)"
+	@echo "  WRITE_IDS_PER_RUN=$(WRITE_IDS_PER_RUN)  (ids for each load, 100000000 when empty; needs WRITES=true)"
 	@echo "  GT_DIR=$(GT_DIR)  (ground truth, computed once and kept)"
 	@echo "  GT_METRIC=$(GT_METRIC) GT_NORMALIZATION=$(GT_NORMALIZATION) GT_QUERIES=$(GT_QUERIES) GT_K=$(GT_K)  (how it is built, from scenarios/<dataset>/dataset.mk)"
 	@echo "  QDRANT_USE_OPTIMIZERS_CONFIG=$(QDRANT_USE_OPTIMIZERS_CONFIG)"

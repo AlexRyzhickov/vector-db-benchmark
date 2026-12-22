@@ -123,6 +123,10 @@ fn read_run_config() -> Result<RunConfig, String> {
     if backend == "casper" && casper_collection.is_empty() {
         return Err("CASPER_COLLECTION is required when BACKEND=casper".to_string());
     }
+    let write_batch_size = read_env_u64("WRITE_BATCH_SIZE", 1)?;
+    if write_batch_size == 0 {
+        return Err("WRITE_BATCH_SIZE must be at least 1".to_string());
+    }
 
     Ok(RunConfig {
         user_start_offset: read_env_usize_or_default("USER_START_OFFSET", DEFAULT_USER_START_OFFSET),
@@ -130,10 +134,7 @@ fn read_run_config() -> Result<RunConfig, String> {
         run_time_seconds: read_env_usize_or_default("RUN_TIME_SECONDS", DEFAULT_RUN_TIME_SECONDS),
         search_limit: read_env_usize_or_default("SEARCH_LIMIT", DEFAULT_SEARCH_LIMIT),
         write_rps: read_env_u64("WRITE_RPS", 0)?,
-        write_batch_size: match read_env_u64("WRITE_BATCH_SIZE", 1)? {
-            0 => return Err("WRITE_BATCH_SIZE must be at least 1".to_string()),
-            n => n,
-        },
+        write_batch_size,
         write_first_id: read_env_u64("WRITE_FIRST_ID", DEFAULT_WRITE_FIRST_ID)?,
         output_format,
         backend,
