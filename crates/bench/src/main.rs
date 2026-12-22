@@ -65,6 +65,7 @@ struct RunConfig {
     run_time_seconds: usize,
     /// New vectors written per second during the load, 0 = none.
     write_rps: u64,
+    write_batch_size: u64,
     write_first_id: u64,
     search_limit: usize,
     output_format: String,
@@ -129,6 +130,10 @@ fn read_run_config() -> Result<RunConfig, String> {
         run_time_seconds: read_env_usize_or_default("RUN_TIME_SECONDS", DEFAULT_RUN_TIME_SECONDS),
         search_limit: read_env_usize_or_default("SEARCH_LIMIT", DEFAULT_SEARCH_LIMIT),
         write_rps: read_env_u64("WRITE_RPS", 0)?,
+        write_batch_size: match read_env_u64("WRITE_BATCH_SIZE", 1)? {
+            0 => return Err("WRITE_BATCH_SIZE must be at least 1".to_string()),
+            n => n,
+        },
         write_first_id: read_env_u64("WRITE_FIRST_ID", DEFAULT_WRITE_FIRST_ID)?,
         output_format,
         backend,
@@ -421,7 +426,7 @@ async fn run_load_test() -> Result<(), GooseError> {
     };
     let writer = match cfg.write_rps {
         0 => None,
-        rps => Some(Writer::start(rps, cfg.write_first_id).await.map_err(writes_failed)?),
+        rps => Some(Writer::start(rps, cfg.write_batch_size, cfg.write_first_id).await.map_err(writes_failed)?),
     };
     let stats = start_stats_sampler()?;
     attack.execute().await?;

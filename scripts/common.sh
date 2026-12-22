@@ -154,8 +154,16 @@ check_writes() {
     echo "ERROR: WRITE_RPS=$2 does nothing with WRITES=false, add WRITES=true" >&2
     return 1
   fi
+  if [[ "$1" == "false" && -n "$3" && "$3" != "0" ]]; then
+    echo "ERROR: WRITE_BATCH_SIZE=$3 does nothing with WRITES=false, add WRITES=true" >&2
+    return 1
+  fi
   if [[ "$1" == "true" && -n "$2" ]] && ! [[ "$2" =~ ^[1-9][0-9]*$ ]]; then
-    echo "ERROR: WRITE_RPS must be a positive number of writes per second, got '$2'" >&2
+    echo "ERROR: WRITE_RPS must be a positive number of requests per second, got '$2'" >&2
+    return 1
+  fi
+  if [[ "$1" == "true" && -n "$3" ]] && ! [[ "$3" =~ ^[1-9][0-9]*$ ]]; then
+    echo "ERROR: WRITE_BATCH_SIZE must be a positive number of vectors per request, got '$3'" >&2
     return 1
   fi
 }
