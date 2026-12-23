@@ -18,7 +18,7 @@ SCENARIO_FILES := $(wildcard $(HERE)/scenarios/$(notdir $(HDF5))/*/scenario.mk)
 # RUN_ID, LICENSE_TOKEN. For other settings use bench-casper / bench-qdrant.
 SCENARIO_SETTINGS := QUANTIZATION USERS RUN_TIME_SECONDS SEARCH_LIMITS EF_SEARCH QUERIES_FROM \
 	RECALL WRITES WRITE_RPS WRITE_BATCH_SIZE WRITE_FIRST_ID WRITE_IDS_PER_RUN GT_METRIC GT_NORMALIZATION GT_QUERIES GT_K \
-	COOLDOWN_SECONDS IMPORT_BATCH_SIZE SERVER_NUMA_NODE LOAD_NUMA_NODE RUN_LABEL \
+	COOLDOWN_SECONDS IMPORT_BATCH_SIZE SERVER_NUMA_NODE LOAD_NUMA_NODE SCENARIO RUN_LABEL \
 	SERVER_RUNTIME HWMON RUST_LOG CASPER_VERSION QDRANT_VERSION \
 	CASPER_DOCKER_IMAGE QDRANT_DOCKER_IMAGE \
 	QDRANT_USE_OPTIMIZERS_CONFIG QDRANT_DEFAULT_SEGMENT_NUMBER
@@ -34,7 +34,7 @@ SCENARIOS := $(strip $(BASE_SCENARIOS) $(SCENARIOS_WITH_PARALLEL_WRITING))
 	all-scenarios-with-parallel-writing casper-scenario-with-parallel-writing qdrant-scenario-with-parallel-writing \
 	check-scenario $(SCENARIOS)
 
-check-scenario:
+check-scenario: check-run-id
 ifneq ($(SCENARIO_OVERRIDES),)
 	@echo "ERROR: a scenario cannot be overridden, remove from the command line or the environment: $(SCENARIO_OVERRIDES)" >&2; exit 1
 else

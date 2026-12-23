@@ -13,7 +13,7 @@
 #          GET /collections/{name} to collection.json, then for each k in
 #          $SEARCH_LIMITS run ./bin/bench (Qdrant backend, gRPC) and save
 #          its output to
-#          results/<RUN_ID>/<dataset>/qdrant@<version>/users-<n>[-<RUN_LABEL>]/<f32|i8>/k=<k>.log.
+#          results/<RUN_ID>/<dataset>/qdrant@<version>/[<scenario>/]users-<n>/k=<k>/bench.log.
 #   4. Stop Qdrant.
 
 set -euo pipefail
@@ -59,24 +59,26 @@ GT_METRIC="${GT_METRIC:-}"
 GT_NORMALIZATION="${GT_NORMALIZATION:-}"
 GT_QUERIES="${GT_QUERIES:-}"
 GT_K="${GT_K:-}"
-# Pause after the index build and between two USERS values, so that the CPU
-# temperature settles before the load test
-COOLDOWN_SECONDS="${COOLDOWN_SECONDS:-60}"
+# Pause before every load: after the index build, between two k and between two
+# USERS values, so that the CPU temperature settles
+COOLDOWN_SECONDS="${COOLDOWN_SECONDS:-90}"
 # NUMA pinning: pin Qdrant + import to one socket and bench to the other so
 # the load generator never steals CPU/cache from the server under test.
 # Empty = no pinning (single-socket machines, laptops).
 SERVER_NUMA_NODE="${SERVER_NUMA_NODE:-}"
 LOAD_NUMA_NODE="${LOAD_NUMA_NODE:-}"
-# Results go to results/<RUN_ID>/<dataset>/qdrant@<version>/users-<n>[-<RUN_LABEL>]/<QUANTIZATION>/,
-# the server and import logs to .../qdrant@<version>/logs[-<RUN_LABEL>]/<QUANTIZATION>/. RUN_ID is one per
-# `make` invocation (a whole scenario shares it); a new one is made here when
-# the script is run directly. RUN_LABEL is optional.
+# Everything goes to results/<RUN_ID>/<dataset>/qdrant@<version>/[<SCENARIO>/]: the
+# results to users-<n>/, the server and import logs to logs/. RUN_ID is one per
+# `make` invocation (all its scenarios share it); a new one is made here when
+# the script is run directly. SCENARIO is set by `make scenario <name>`, empty
+# otherwise. RUN_LABEL is an optional note, kept in run.env.
 RUN_ID="${RUN_ID:-$(date -u +%Y%m%dT%H%M%SZ)}"
 RUN_LABEL="${RUN_LABEL:-}"
+SCENARIO="${SCENARIO:-}"
 # binary = ./qdrant/qdrant on the host, docker = $QDRANT_DOCKER_IMAGE.
 SERVER_RUNTIME="${SERVER_RUNTIME:-binary}"
 QDRANT_DOCKER_IMAGE="${QDRANT_DOCKER_IMAGE:-}"
-# Hardware sampler inside bench (k=<k>.hw.csv). Optional with
+# Hardware sampler inside bench (k=<k>/hw.csv). Optional with
 # SERVER_RUNTIME=binary, always off with SERVER_RUNTIME=docker.
 HWMON="${HWMON:-true}"
 # Create the collection with optimizers_config, from <f32|i8>-segments-<n>.json
@@ -106,8 +108,8 @@ BENCH_BIN="$PERF_DIR/bin/bench"
 
 QDRANT_PID=""
 QDRANT_CONTAINER=""
-ENGINE_DIR="$RESULTS_DIR/$RUN_ID/$DATASET/qdrant@$QDRANT_VERSION"
-LOGS_DIR="$ENGINE_DIR/logs${RUN_LABEL:+-$RUN_LABEL}/$QUANTIZATION"
+RUN_DIR="$RESULTS_DIR/$RUN_ID/$DATASET/qdrant@$QDRANT_VERSION${SCENARIO:+/$SCENARIO}"
+LOGS_DIR="$RUN_DIR/logs"
 read -ra USERS_LIST <<< "$USERS"
 
 cleanup() {
@@ -161,8 +163,9 @@ fi
 
 check_collection_file "$COLLECTION_FILE"
 
+check_users ${USERS_LIST[@]+"${USERS_LIST[@]}"}
 # Every run gets its own directory; never write over an earlier one.
-check_run_dirs ${USERS_LIST[@]+"${USERS_LIST[@]}"}
+check_run_dir
 
 # Resolve NUMA prefixes once. Arrays so the empty case = no prefix.
 if [[ "$SERVER_RUNTIME" == "docker" ]]; then
@@ -178,7 +181,7 @@ read -ra NUMA_LOAD   < <(numa_prefix "$LOAD_NUMA_NODE")
 [[ ${#NUMA_LOAD[@]}   -gt 0 ]] && log "Bench/import pinned to NUMA node $LOAD_NUMA_NODE"
 
 # --- 1. clean ---------------------------------------------------------------
-log "Results: $ENGINE_DIR (quantization: $QUANTIZATION, users: ${USERS_LIST[*]})"
+log "Results: $RUN_DIR (quantization: $QUANTIZATION, users: ${USERS_LIST[*]})"
 if [[ "$SERVER_RUNTIME" == "binary" ]]; then
   log "Cleaning $QDRANT_DIR (keeping only 'qdrant' binary)"
   clean_dir "$QDRANT_DIR" "qdrant"
@@ -187,18 +190,17 @@ fi
 mkdir -p "$LOGS_DIR"
 BENCH_VERSION="$(bench_version "$PERF_DIR")"
 log "Bench version: $BENCH_VERSION"
-for users in "${USERS_LIST[@]}"; do
-  dir="$(run_dir "$users")"
-  mkdir -p "$dir"
-  write_host_info "$dir/hardware.txt"
-  printf '%s\n' "$BENCH_VERSION" >"$dir/bench_version.txt"
-  cat >"$dir/run.env" <<EOF
+write_host_info "$RUN_DIR/hardware.txt"
+printf '%s\n' "$BENCH_VERSION" >"$RUN_DIR/bench_version.txt"
+cp "$COLLECTION_FILE" "$RUN_DIR/create_collection.json"
+cat >"$RUN_DIR/run.env" <<EOF
 RUN_ID=$RUN_ID
+SCENARIO=$SCENARIO
 RUN_LABEL=$RUN_LABEL
 DATASET=$DATASET
 QDRANT_VERSION=$QDRANT_VERSION
 QUANTIZATION=$QUANTIZATION
-USERS=$users
+USERS=$USERS
 RUN_TIME_SECONDS=$RUN_TIME_SECONDS
 SEARCH_LIMITS=$SEARCH_LIMITS
 EF_SEARCH=$EF_SEARCH
@@ -221,7 +223,6 @@ SERVER_RUNTIME=$SERVER_RUNTIME
 HWMON=$HWMON
 QDRANT_DOCKER_IMAGE=$([[ "$SERVER_RUNTIME" == "docker" ]] && echo "$QDRANT_DOCKER_IMAGE" || true)
 EOF
-done
 
 # Before the server starts: the search takes the whole machine.
 if [[ "$RECALL" == "true" ]]; then
@@ -291,7 +292,7 @@ wait_ready() {
 run_goose() {
   local users="$1"
   local out_dir
-  out_dir="$(run_dir "$users")"
+  out_dir="$RUN_DIR/users-$users"
   local limits=()
   local ef_values=()
   read -ra limits <<< "$SEARCH_LIMITS"
@@ -302,15 +303,20 @@ run_goose() {
     echo "  EF_SEARCH='$EF_SEARCH'" >&2
     exit 1
   fi
-  cp "$COLLECTION_FILE" "$out_dir/create_collection.json"
-  if [[ -f "$LOGS_DIR/recall.jsonl" ]]; then
-    cp "$LOGS_DIR/recall.jsonl" "$out_dir/recall.jsonl"
-  fi
+  mkdir -p "$out_dir"
   save_collection_info qdrant "$QDRANT_BASE_URL" "$QDRANT_COLLECTION" "$out_dir/collection.json"
+  local i
   for i in "${!limits[@]}"; do
+    if ((i > 0)); then
+      log "Cooldown ${COOLDOWN_SECONDS}s — before the next k"
+      sleep "$COOLDOWN_SECONDS"
+    fi
     local k="${limits[$i]}"
     local ef="${ef_values[$i]}"
-    local out_file="$out_dir/k=${k}.log"
+    # Everything about this k goes to its own directory.
+    local k_dir="$out_dir/k=${k}"
+    mkdir -p "$k_dir"
+    local out_file="$k_dir/bench.log"
     # Empty HW_METRICS_PATH turns the sampler off in bench.
     local hw_path=""
     local hw_pid=""
@@ -322,10 +328,10 @@ run_goose() {
     if [[ "$WRITES" == "true" ]]; then
       write_rps="$WRITE_RPS"
       write_batch_size="$WRITE_BATCH_SIZE"
-      stats_path="$out_dir/k=${k}.telemetry.jsonl"
+      stats_path="$k_dir/telemetry.jsonl"
     fi
     if [[ "$HWMON" == "true" ]]; then
-      hw_path="$out_dir/k=${k}.hw.csv"
+      hw_path="$k_dir/hw.csv"
       hw_pid="$QDRANT_PID"
     fi
     log "Goose run: quantization=$QUANTIZATION k=$k ef_search=$ef queries=$QUERIES_FROM users=$users run_time=${RUN_TIME_SECONDS}s"
@@ -352,7 +358,7 @@ run_goose() {
       2>&1 | tee "$out_file" || true
     if [[ "$WRITES" == "true" ]]; then
       NEXT_WRITE_ID=$((NEXT_WRITE_ID + WRITE_IDS_PER_RUN))
-      save_collection_info qdrant "$QDRANT_BASE_URL" "$QDRANT_COLLECTION" "$out_dir/k=${k}.collection.json"
+      save_collection_info qdrant "$QDRANT_BASE_URL" "$QDRANT_COLLECTION" "$k_dir/collection.json"
     fi
   done
 }
@@ -379,4 +385,4 @@ log "Cooldown ${COOLDOWN_SECONDS}s — letting CPU settle after index build"
 sleep "$COOLDOWN_SECONDS"
 run_goose_all_users
 
-log "Qdrant bench complete. Results: $ENGINE_DIR/"
+log "Qdrant bench complete. Results: $RUN_DIR/"

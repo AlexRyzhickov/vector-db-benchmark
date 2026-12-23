@@ -6,8 +6,9 @@ set -euo pipefail
 
 # --- logging ----------------------------------------------------------------
 log() {
-  if [[ -n "${RUN_LABEL:-}" ]]; then
-    printf '\n>>> [%s] %s\n' "$RUN_LABEL" "$*"
+  local name="${SCENARIO:-${RUN_LABEL:-}}"
+  if [[ -n "$name" ]]; then
+    printf '\n>>> [%s] %s\n' "$name" "$*"
   else
     printf '\n>>> %s\n' "$*"
   fi
@@ -118,13 +119,6 @@ bench_version() {
   fi
 }
 
-# --- results layout ---------------------------------------------------------
-# Results directory of one USERS value:
-# $ENGINE_DIR/users-<n>[-<RUN_LABEL>]/<QUANTIZATION>.
-run_dir() {
-  echo "$ENGINE_DIR/users-$1${RUN_LABEL:+-$RUN_LABEL}/$QUANTIZATION"
-}
-
 check_quantization() {
   if [[ "$1" != "f32" && "$1" != "i8" ]]; then
     echo "ERROR: QUANTIZATION must be 'f32' or 'i8', got '$1'" >&2
@@ -186,10 +180,9 @@ check_writes() {
   fi
 }
 
-# Check the list of USERS values and that nothing would be written over.
-check_run_dirs() {
-  local users dir seen=" "
-  local dirs=()
+# Check the list of USERS values.
+check_users() {
+  local users seen=" "
   if [[ $# -eq 0 ]]; then
     echo "ERROR: USERS is empty" >&2
     exit 1
@@ -204,14 +197,20 @@ check_run_dirs() {
       exit 1
     fi
     seen+="$users "
-    dirs+=("$(run_dir "$users")")
   done
-  for dir in "$LOGS_DIR" "${dirs[@]}"; do
-    if [[ -e "$dir" ]]; then
-      echo "ERROR: $dir already exists; pick another RUN_ID or RUN_LABEL" >&2
-      exit 1
-    fi
-  done
+}
+
+# Check that nothing would be written over. `make` has checked RUN_ID itself, and
+# its directory may hold the scenarios that ran before this one (RUN_STARTED).
+check_run_dir() {
+  local dir="$RUN_DIR"
+  if [[ -z "${RUN_STARTED:-}" ]]; then
+    dir="$RESULTS_DIR/$RUN_ID"
+  fi
+  if [[ -e "$dir" ]]; then
+    echo "ERROR: $dir already exists; pick another RUN_ID" >&2
+    exit 1
+  fi
 }
 
 # --- server version ---------------------------------------------------------
@@ -321,7 +320,7 @@ measure_recall() {
   RECALL_PIN=(${NUMA_LOAD[@]+"${NUMA_LOAD[@]}"})
   run_recall_py --backend "$1" --base-url "$2" --collection "$3" \
     --k "${SEARCH_LIMITS// /,}" --ef-search "${EF_SEARCH// /,}" --ef-per-k \
-    --timeout 300 --json-out "$LOGS_DIR/recall.jsonl" --quiet 2>&1 | tee -a "$LOGS_DIR/recall.log" || \
+    --timeout 300 --json-out "$RUN_DIR/recall.jsonl" --quiet 2>&1 | tee -a "$LOGS_DIR/recall.log" || \
     echo "WARNING: recall is not measured for every k, see $LOGS_DIR/recall.log" >&2
 }
 
