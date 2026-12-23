@@ -48,13 +48,20 @@ SERVER_NUMA_NODE ?=
 LOAD_NUMA_NODE ?=
 
 # Results go to $(RESULTS_DIR)/<RUN_ID>/<dataset>/<engine>@<version>/
-# users-<n>[-<RUN_LABEL>]/<QUANTIZATION>/, the layout of experements/<RUN_ID>/results. RUN_ID is the
+# [<SCENARIO>/]: logs/ of the server and users-<n>/k=<k>/ of the bench. RUN_ID is the
 # UTC start time of this `make` invocation; it is exported so every nested
-# $(MAKE) of a scenario writes under the same RUN_ID. RUN_LABEL is optional.
+# $(MAKE) of a scenario writes under the same RUN_ID. SCENARIO is set by the
+# scenarios to their name; bench-casper / bench-qdrant have no such directory.
+# RUN_LABEL is an optional note, kept in run.env.
 ifndef RUN_ID
 RUN_ID := $(shell date -u +%Y%m%dT%H%M%SZ)
 endif
 export RUN_ID
+# Set for everything this `make` starts: only the first one checks that RUN_ID is
+# new, the scenarios after it write to the same directory.
+RUN_ID_CHECK := $(if $(RUN_STARTED),,true)
+export RUN_STARTED := true
+SCENARIO ?=
 RUN_LABEL ?=
 
 # How the server under test is started: binary (downloaded executable on the
@@ -64,7 +71,7 @@ SERVER_RUNTIME ?= binary
 CASPER_DOCKER_IMAGE ?= alexryzhickov/casper:$(CASPER_VERSION)
 QDRANT_DOCKER_IMAGE ?= qdrant/qdrant:$(QDRANT_VERSION)
 
-# Hardware sampler in bench (k=<k>.hw.csv): true | false. Always off with
+# Hardware sampler in bench (k=<k>/hw.csv): true | false. Always off with
 # SERVER_RUNTIME=docker.
 HWMON ?= true
 
@@ -75,9 +82,14 @@ RECALL_DEP := $(if $(filter true,$(RECALL)),$(RECALL_PYTHON))
 CASPER_SERVER_DEP := $(if $(filter docker,$(SERVER_RUNTIME)),,$(CASPER_BIN))
 QDRANT_SERVER_DEP := $(if $(filter docker,$(SERVER_RUNTIME)),,$(QDRANT_BIN))
 
-.PHONY: bench-casper bench-qdrant clean-storage clean-results
+.PHONY: check-run-id bench-casper bench-qdrant clean-storage clean-results
 
-bench-casper: $(CASPER_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN) $(UTILS_BIN) $(RECALL_DEP)
+check-run-id:
+	@if [ -n "$(RUN_ID_CHECK)" ] && [ -e "$(RESULTS_DIR)/$(RUN_ID)" ]; then \
+		echo "ERROR: $(RESULTS_DIR)/$(RUN_ID) already exists; pick another RUN_ID" >&2; exit 1; \
+	fi
+
+bench-casper: check-run-id $(CASPER_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN) $(UTILS_BIN) $(RECALL_DEP)
 	@HDF5=$(HDF5) RESULTS_DIR=$(RESULTS_DIR) LICENSE_TOKEN=$(LICENSE_TOKEN) \
 	 QUANTIZATION="$(QUANTIZATION)" \
 	 USERS="$(USERS)" RUN_TIME_SECONDS=$(RUN_TIME_SECONDS) \
@@ -90,6 +102,7 @@ bench-casper: $(CASPER_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN) $(UTILS_BIN) $(REC
 	 SERVER_NUMA_NODE="$(SERVER_NUMA_NODE)" \
 	 LOAD_NUMA_NODE="$(LOAD_NUMA_NODE)" \
 	 RUN_ID="$(RUN_ID)" \
+	 SCENARIO="$(SCENARIO)" \
 	 RUN_LABEL="$(RUN_LABEL)" \
 	 SERVER_RUNTIME="$(SERVER_RUNTIME)" \
 	 HWMON="$(HWMON)" \
@@ -97,7 +110,7 @@ bench-casper: $(CASPER_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN) $(UTILS_BIN) $(REC
 	 CASPER_DOCKER_IMAGE="$(CASPER_DOCKER_IMAGE)" \
 	 ./scripts/bench_casper.sh
 
-bench-qdrant: $(QDRANT_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN) $(UTILS_BIN) $(RECALL_DEP)
+bench-qdrant: check-run-id $(QDRANT_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN) $(UTILS_BIN) $(RECALL_DEP)
 	@HDF5=$(HDF5) RESULTS_DIR=$(RESULTS_DIR) \
 	 QUANTIZATION="$(QUANTIZATION)" \
 	 USERS="$(USERS)" RUN_TIME_SECONDS=$(RUN_TIME_SECONDS) \
@@ -110,6 +123,7 @@ bench-qdrant: $(QDRANT_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN) $(UTILS_BIN) $(REC
 	 SERVER_NUMA_NODE="$(SERVER_NUMA_NODE)" \
 	 LOAD_NUMA_NODE="$(LOAD_NUMA_NODE)" \
 	 RUN_ID="$(RUN_ID)" \
+	 SCENARIO="$(SCENARIO)" \
 	 RUN_LABEL="$(RUN_LABEL)" \
 	 SERVER_RUNTIME="$(SERVER_RUNTIME)" \
 	 HWMON="$(HWMON)" \

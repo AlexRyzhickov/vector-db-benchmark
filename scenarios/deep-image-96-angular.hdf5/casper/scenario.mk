@@ -3,7 +3,8 @@
 # scenario refuses to start when one is passed from outside.
 # `make scenario <name>` runs one, `make casper-scenario` the base set in this order,
 # `make casper-scenario-with-parallel-writing` the set with writes during the load.
-# A new scenario: a target <name> and its name in one of the lists.
+# A new scenario: a target <name> and its name in one of the lists. The results
+# go to the directory <name>.
 
 # The base set.
 CASPER_SCENARIOS := \
@@ -31,11 +32,11 @@ casper-f32: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE= \
 	  LOAD_NUMA_NODE= \
-	  RUN_LABEL=
+	  SCENARIO=$@
 
 casper-i8: check-scenario
 	$(MAKE) bench-casper \
@@ -49,11 +50,11 @@ casper-i8: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE= \
 	  LOAD_NUMA_NODE= \
-	  RUN_LABEL=
+	  SCENARIO=$@
 
 casper-f32-numa: check-scenario
 	$(MAKE) bench-casper \
@@ -67,11 +68,11 @@ casper-f32-numa: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
-	  RUN_LABEL=server1-load0
+	  SCENARIO=$@
 
 casper-i8-numa: check-scenario
 	$(MAKE) bench-casper \
@@ -85,11 +86,11 @@ casper-i8-numa: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
-	  RUN_LABEL=server1-load0
+	  SCENARIO=$@
 
 # The base set with 100 new vectors written every second during the load.
 # The collection is <f32|i8>-write.json: max_size leaves room for them.
@@ -107,11 +108,11 @@ casper-f32-write-100: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE= \
 	  LOAD_NUMA_NODE= \
-	  RUN_LABEL=write-100
+	  SCENARIO=$@
 
 casper-i8-write-100: check-scenario
 	$(MAKE) bench-casper \
@@ -127,11 +128,11 @@ casper-i8-write-100: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE= \
 	  LOAD_NUMA_NODE= \
-	  RUN_LABEL=write-100
+	  SCENARIO=$@
 
 casper-f32-numa-write-100: check-scenario
 	$(MAKE) bench-casper \
@@ -147,11 +148,11 @@ casper-f32-numa-write-100: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
-	  RUN_LABEL=server1-load0-write-100
+	  SCENARIO=$@
 
 casper-i8-numa-write-100: check-scenario
 	$(MAKE) bench-casper \
@@ -167,8 +168,8 @@ casper-i8-numa-write-100: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
-	  RUN_LABEL=server1-load0-write-100
+	  SCENARIO=$@

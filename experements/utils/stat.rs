@@ -1,14 +1,18 @@
 //! Statistics for one bench directory.
 //!
-//! Reads `<quant>/k=<k>.log` (Goose final transaction metrics) and the paired
-//! `k=<k>.hw.csv` (host CPU, per-thread CPU, server RSS, one row per second).
+//! Reads `k=<k>/bench.log` (Goose final transaction metrics) and the paired
+//! `k=<k>/hw.csv` (host CPU, per-thread CPU, server RSS, one row per second)
+//! of one `users-<n>`; its quantization is in `run.env` above it. Older results,
+//! `users-<n>/<quant>/k=<k>.log` and `k=<k>.hw.csv`, are read as well, both
+//! quantizations at once.
 //! Every CSV row is included. Thread min / p50 / p90 / max are taken over the
 //! per-thread means. p50 and p90 are inclusive linear quantiles (Hyndman-Fan
 //! type 7, the same definition as `numpy.percentile`).
 //!
 //! CPU mean / max come from machine-wide `cpu_total`, and the thread stats
 //! cover every `cpu_N`. Pass `--server-node` to count those stats only on the
-//! server NUMA node named in the directory (`server1` in
+//! server NUMA node: `SERVER_NUMA_NODE` in `run.env` of the scenario, or the
+//! one named in the directory of older results (`server1` in
 //! `users-128-server1-load0` is cpus 32–63 and 96–127). The load-generator
 //! node is left out. Node 0 is 0–31 and 64–95.
 //!
@@ -22,7 +26,7 @@
 
 use std::env;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
@@ -123,15 +127,15 @@ fn main() -> ExitCode {
 fn compute(results: &str, summary: Option<&str>, server_node_scope: bool) -> Result<bool, String> {
     let root = Path::new(results);
     let server_node = if server_node_scope {
-        Some(server_node_from_path(root)?.ok_or_else(|| {
-            format!("--server-node set, but {} does not name a server NUMA node (expected serverN)", root.display())
+        Some(server_node(root)?.ok_or_else(|| {
+            format!("--server-node set, but {} has no server NUMA node (SERVER_NUMA_NODE in run.env, or serverN in the name)", root.display())
         })?)
     } else {
         None
     };
     let runs = load_runs(root, server_node)?;
     if runs.is_empty() {
-        return Err(format!("no k=<k>.hw.csv under {results}"));
+        return Err(format!("no k=<k>/hw.csv or k=<k>.hw.csv under {results}"));
     }
 
     let scope_threads = runs[0].hw.threads;
@@ -167,14 +171,7 @@ fn compute(results: &str, summary: Option<&str>, server_node_scope: bool) -> Res
 
 fn load_runs(root: &Path, server_node: Option<u32>) -> Result<Vec<Run>, String> {
     let mut found = Vec::new();
-    let quant_dirs = fs::read_dir(root).map_err(|err| format!("{}: {err}", root.display()))?;
-    for entry in quant_dirs {
-        let entry = entry.map_err(|err| err.to_string())?;
-        let quant_path = entry.path();
-        if !quant_path.is_dir() {
-            continue;
-        }
-        let quant = entry.file_name().to_string_lossy().into_owned();
+    for (quant, quant_path) in quant_dirs(root)? {
         let files = fs::read_dir(&quant_path).map_err(|err| format!("{}: {err}", quant_path.display()))?;
         for file in files {
             let file = file.map_err(|err| err.to_string())?;
@@ -182,11 +179,18 @@ fn load_runs(root: &Path, server_node: Option<u32>) -> Result<Vec<Run>, String> 
             let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
                 continue;
             };
-            let Some(k) = parse_k_csv(name) else {
+            let (k, csv_path, log_path) = if let Some(k) = parse_k_dir(name) {
+                (k, path.join("hw.csv"), path.join("bench.log"))
+            } else if let Some(k) = parse_k_csv(name) {
+                (k, path.clone(), quant_path.join(format!("k={k}.log")))
+            } else {
                 continue;
             };
-            let log_path = quant_path.join(format!("k={k}.log"));
-            found.push((quant.clone(), k, path, log_path));
+            // No trace with HWMON=false.
+            if !csv_path.is_file() {
+                continue;
+            }
+            found.push((quant.clone(), k, csv_path, log_path));
         }
     }
     found.sort_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
@@ -205,6 +209,62 @@ fn load_runs(root: &Path, server_node: Option<u32>) -> Result<Vec<Run>, String> 
     Ok(runs)
 }
 
+/// The directories with the `k` of each quantization: `users-<n>` itself, or
+/// every `users-<n>/<quant>` in older results.
+fn quant_dirs(root: &Path) -> Result<Vec<(String, PathBuf)>, String> {
+    if let Some((scenario, env)) = scenario_of(root)? {
+        let quant = env_value(&env, "QUANTIZATION")
+            .ok_or_else(|| format!("no QUANTIZATION in {}", scenario.join("run.env").display()))?;
+        return Ok(vec![(quant.to_string(), root.to_path_buf())]);
+    }
+    let mut dirs = Vec::new();
+    for entry in fs::read_dir(root).map_err(|err| format!("{}: {err}", root.display()))? {
+        let entry = entry.map_err(|err| err.to_string())?;
+        if entry.path().is_dir() {
+            dirs.push((entry.file_name().to_string_lossy().into_owned(), entry.path()));
+        }
+    }
+    Ok(dirs)
+}
+
+/// The directory of the run, above `users-<n>`, and its `run.env`. `None` for older
+/// results, where `run.env` is not above `users-<n>`.
+fn scenario_of(root: &Path) -> Result<Option<(PathBuf, String)>, String> {
+    let root = root.canonicalize().map_err(|err| format!("{}: {err}", root.display()))?;
+    let Some(scenario) = root.parent() else {
+        return Ok(None);
+    };
+    let path = scenario.join("run.env");
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let env = fs::read_to_string(&path).map_err(|err| format!("{}: {err}", path.display()))?;
+    Ok(Some((scenario.to_path_buf(), env)))
+}
+
+/// `<name>=<value>` of a `run.env`. `None` when it is empty too.
+fn env_value<'a>(env: &'a str, name: &str) -> Option<&'a str> {
+    env.lines()
+        .find_map(|line| line.strip_prefix(name)?.strip_prefix('='))
+        .filter(|value| !value.is_empty())
+}
+
+/// The NUMA node the server is pinned to. `None` when it is not pinned.
+fn server_node(root: &Path) -> Result<Option<u32>, String> {
+    let Some((scenario, env)) = scenario_of(root)? else {
+        return server_node_from_path(root);
+    };
+    env_value(&env, "SERVER_NUMA_NODE")
+        .map(|node| node.parse().map_err(|err| format!("SERVER_NUMA_NODE in {}: {err}", scenario.join("run.env").display())))
+        .transpose()
+}
+
+/// `k=<k>`, the directory of one k.
+fn parse_k_dir(name: &str) -> Option<u64> {
+    name.strip_prefix("k=")?.parse().ok()
+}
+
+/// `k=<k>.hw.csv`, from before every k had a directory.
 fn parse_k_csv(name: &str) -> Option<u64> {
     name.strip_prefix("k=")?.strip_suffix(".hw.csv")?.parse().ok()
 }

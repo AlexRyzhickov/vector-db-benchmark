@@ -3,7 +3,8 @@
 # scenario refuses to start when one is passed from outside.
 # `make scenario <name>` runs one, `make qdrant-scenario` the base set in this order,
 # `make qdrant-scenario-with-parallel-writing` the set with writes during the load.
-# A new scenario: a target <name> and its name in one of the lists.
+# A new scenario: a target <name> and its name in one of the lists. The results
+# go to the directory <name>.
 
 # The base set.
 QDRANT_SCENARIOS := \
@@ -40,11 +41,11 @@ qdrant-f32: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE= \
 	  LOAD_NUMA_NODE= \
-	  RUN_LABEL=
+	  SCENARIO=$@
 
 qdrant-i8: check-scenario
 	$(MAKE) bench-qdrant \
@@ -59,11 +60,11 @@ qdrant-i8: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE= \
 	  LOAD_NUMA_NODE= \
-	  RUN_LABEL=
+	  SCENARIO=$@
 
 qdrant-f32-segments-1: check-scenario
 	$(MAKE) bench-qdrant \
@@ -79,11 +80,11 @@ qdrant-f32-segments-1: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE= \
 	  LOAD_NUMA_NODE= \
-	  RUN_LABEL=segments-1
+	  SCENARIO=$@
 
 qdrant-i8-segments-1: check-scenario
 	$(MAKE) bench-qdrant \
@@ -99,11 +100,11 @@ qdrant-i8-segments-1: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE= \
 	  LOAD_NUMA_NODE= \
-	  RUN_LABEL=segments-1
+	  SCENARIO=$@
 
 qdrant-f32-numa: check-scenario
 	$(MAKE) bench-qdrant \
@@ -118,11 +119,11 @@ qdrant-f32-numa: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
-	  RUN_LABEL=server1-load0
+	  SCENARIO=$@
 
 qdrant-i8-numa: check-scenario
 	$(MAKE) bench-qdrant \
@@ -137,11 +138,11 @@ qdrant-i8-numa: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
-	  RUN_LABEL=server1-load0
+	  SCENARIO=$@
 
 qdrant-f32-numa-segments-1: check-scenario
 	$(MAKE) bench-qdrant \
@@ -157,11 +158,11 @@ qdrant-f32-numa-segments-1: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
-	  RUN_LABEL=server1-load0-segments-1
+	  SCENARIO=$@
 
 qdrant-i8-numa-segments-1: check-scenario
 	$(MAKE) bench-qdrant \
@@ -177,11 +178,11 @@ qdrant-i8-numa-segments-1: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
-	  RUN_LABEL=server1-load0-segments-1
+	  SCENARIO=$@
 
 # The base set with 100 new vectors written every second during the load.
 qdrant-f32-write-100: check-scenario
@@ -199,11 +200,11 @@ qdrant-f32-write-100: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE= \
 	  LOAD_NUMA_NODE= \
-	  RUN_LABEL=write-100
+	  SCENARIO=$@
 
 qdrant-i8-write-100: check-scenario
 	$(MAKE) bench-qdrant \
@@ -220,11 +221,11 @@ qdrant-i8-write-100: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE= \
 	  LOAD_NUMA_NODE= \
-	  RUN_LABEL=write-100
+	  SCENARIO=$@
 
 qdrant-f32-segments-1-write-100: check-scenario
 	$(MAKE) bench-qdrant \
@@ -242,11 +243,11 @@ qdrant-f32-segments-1-write-100: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE= \
 	  LOAD_NUMA_NODE= \
-	  RUN_LABEL=segments-1-write-100
+	  SCENARIO=$@
 
 qdrant-i8-segments-1-write-100: check-scenario
 	$(MAKE) bench-qdrant \
@@ -264,11 +265,11 @@ qdrant-i8-segments-1-write-100: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE= \
 	  LOAD_NUMA_NODE= \
-	  RUN_LABEL=segments-1-write-100
+	  SCENARIO=$@
 
 qdrant-f32-numa-write-100: check-scenario
 	$(MAKE) bench-qdrant \
@@ -285,11 +286,11 @@ qdrant-f32-numa-write-100: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
-	  RUN_LABEL=server1-load0-write-100
+	  SCENARIO=$@
 
 qdrant-i8-numa-write-100: check-scenario
 	$(MAKE) bench-qdrant \
@@ -306,11 +307,11 @@ qdrant-i8-numa-write-100: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
-	  RUN_LABEL=server1-load0-write-100
+	  SCENARIO=$@
 
 qdrant-f32-numa-segments-1-write-100: check-scenario
 	$(MAKE) bench-qdrant \
@@ -328,11 +329,11 @@ qdrant-f32-numa-segments-1-write-100: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
-	  RUN_LABEL=server1-load0-segments-1-write-100
+	  SCENARIO=$@
 
 qdrant-i8-numa-segments-1-write-100: check-scenario
 	$(MAKE) bench-qdrant \
@@ -350,8 +351,8 @@ qdrant-i8-numa-segments-1-write-100: check-scenario
 	  RUN_TIME_SECONDS=90 \
 	  SERVER_RUNTIME=binary \
 	  HWMON=true \
-	  COOLDOWN_SECONDS=60 \
+	  COOLDOWN_SECONDS=90 \
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
-	  RUN_LABEL=server1-load0-segments-1-write-100
+	  SCENARIO=$@
