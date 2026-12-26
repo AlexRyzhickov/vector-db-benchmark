@@ -25,13 +25,13 @@ Everything one run writes, the server logs and the benchmark outputs, is in one 
 1) Download the release archive:
 
 ```bash
-wget https://github.com/AlexRyzhickov/vector-db-benchmark/releases/download/v0.3.0/vector-db-benchmark-unknown-linux-gnu.tar.gz
+wget https://github.com/AlexRyzhickov/vector-db-benchmark/releases/download/v0.4.0/vector-db-benchmark-x86_64-unknown-linux-gnu.tar.gz
 ```
 
 2) Extract:
 
 ```bash
-tar -xzf vector-db-benchmark-unknown-linux-gnu.tar.gz
+tar -xzf vector-db-benchmark-x86_64-unknown-linux-gnu.tar.gz
 ```
 
 3) Go to the project directory:
