@@ -1,6 +1,6 @@
 # Vector DB Benchmark
 
-This repository is a high-load benchmark harness for Casper and Qdrant. Compared versions: Casper `v0.2.0` vs Qdrant `v1.20.2`. The load-testing layer in this project is built on top of the [Goose](https://github.com/tag1consulting/goose) library.
+This repository is a high-load benchmark harness for Casper and Qdrant. Compared versions: Casper `v0.2.1` vs Qdrant `v1.20.2`. The load-testing layer in this project is built on top of the [Goose](https://github.com/tag1consulting/goose) library.
 
 Everything one run writes, the server logs and the benchmark outputs, is in one directory: `results/<RUN_ID>/<dataset>/<engine>@<version>/<scenario>/` for `make scenario <name>`, and `results/<RUN_ID>/<dataset>/<engine>@<version>/` itself for `make bench-casper` / `make bench-qdrant`. Inside it is the same:
 

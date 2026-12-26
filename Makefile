@@ -14,7 +14,7 @@
 HERE := $(CURDIR)
 
 # Compared vector DB versions in this benchmark (override on demand).
-CASPER_VERSION ?= v0.2.0
+CASPER_VERSION ?= v0.2.1
 QDRANT_VERSION ?= v1.20.2
 
 .DEFAULT_GOAL := help
