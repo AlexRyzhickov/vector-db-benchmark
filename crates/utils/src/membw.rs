@@ -7,10 +7,15 @@ use anyhow::{Context, Result, bail};
 use std::collections::BTreeSet;
 use std::hint::black_box;
 use std::path::Path;
-use std::sync::Barrier;
-use std::time::Instant;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Barrier, OnceLock};
+use std::time::{Duration, Instant};
 
 const MIB: usize = 1 << 20;
+/// How long a pass takes, about. Next to it the threads, which do not start and
+/// finish at the very same moment, make no difference.
+const PASS_TIME: Duration = Duration::from_millis(100);
+const WARM_UP_SWEEPS: usize = 3;
 
 #[derive(Clone, Copy)]
 enum Kernel {
@@ -120,59 +125,134 @@ fn triad_pass(a: &mut [f64], b: &[f64], c: &[f64], s: f64) {
     }
 }
 
-/// Every pass of every thread as (start, end).
-fn run(cpus: &[usize], kernel: Kernel, len: usize, passes: usize, pin: fn(usize) -> Result<()>) -> Result<Vec<Vec<(Instant, Instant)>>> {
-    let barrier = Barrier::new(cpus.len());
-    std::thread::scope(|scope| {
-        let threads: Vec<_> = cpus
+/// What the threads of one run share.
+struct Shared {
+    /// Set once all the threads are there: true = go, false = one of them could not
+    /// be created. The barrier would wait for that one for ever.
+    all_started: OnceLock<bool>,
+    barrier: Barrier,
+    /// How many times a pass goes through the arrays.
+    sweeps: AtomicUsize,
+}
+
+struct Run {
+    /// Every pass of every thread as (start, end).
+    times: Vec<Vec<(Instant, Instant)>>,
+    sweeps: usize,
+}
+
+fn run(cpus: &[usize], kernel: Kernel, len: usize, passes: usize, pin: fn(usize) -> Result<()>) -> Result<Run> {
+    run_with(cpus, kernel, len, passes, pin, |_| Ok(()))
+}
+
+/// `may_start` is asked before thread number n is created, for the test.
+fn run_with(
+    cpus: &[usize],
+    kernel: Kernel,
+    len: usize,
+    passes: usize,
+    pin: fn(usize) -> Result<()>,
+    may_start: fn(usize) -> std::io::Result<()>,
+) -> Result<Run> {
+    let shared = Shared {
+        all_started: OnceLock::new(),
+        barrier: Barrier::new(cpus.len()),
+        sweeps: AtomicUsize::new(1),
+    };
+    let times = std::thread::scope(|scope| {
+        let threads: std::io::Result<Vec<_>> = cpus
             .iter()
-            .map(|&cpu| {
-                let barrier = &barrier;
-                scope.spawn(move || {
-                    // A thread that failed to pin still takes part, or the others
-                    // would wait for it for ever.
-                    let pinned = pin(cpu);
-                    // Filled after the pinning: Linux takes a page from the node
-                    // of the thread that writes to it first.
-                    let times = match kernel {
-                        Kernel::Read => {
-                            let a: Vec<u64> = (0..len as u64).collect();
-                            timed(barrier, passes, || {
-                                black_box(read_pass(black_box(&a)));
-                            })
-                        }
-                        Kernel::Triad => {
-                            let mut a: Vec<f64> = (0..len).map(|i| i as f64).collect();
-                            let b = a.clone();
-                            let c = a.clone();
-                            timed(barrier, passes, || {
-                                triad_pass(black_box(&mut a), black_box(&b), black_box(&c), black_box(3.0));
-                            })
-                        }
-                    };
-                    pinned.map(|()| times)
+            .enumerate()
+            .map(|(n, &cpu)| {
+                may_start(n)?;
+                let shared = &shared;
+                std::thread::Builder::new().spawn_scoped(scope, move || {
+                    if *shared.all_started.wait() {
+                        measure_thread(shared, cpu, kernel, len, passes, pin)
+                    } else {
+                        Ok(Vec::new())
+                    }
                 })
             })
             .collect();
-        threads.into_iter().map(|t| t.join().expect("a membw thread panicked")).collect()
+        shared.all_started.set(threads.is_ok()).expect("set only here");
+        threads
+            .with_context(|| format!("creating {} threads", cpus.len()))?
+            .into_iter()
+            .map(|t| t.join().expect("a membw thread panicked"))
+            .collect::<Result<Vec<_>>>()
+    })?;
+    Ok(Run {
+        times,
+        sweeps: shared.sweeps.into_inner(),
     })
 }
 
-fn timed(barrier: &Barrier, passes: usize, mut pass: impl FnMut()) -> Vec<(Instant, Instant)> {
+fn measure_thread(
+    shared: &Shared,
+    cpu: usize,
+    kernel: Kernel,
+    len: usize,
+    passes: usize,
+    pin: fn(usize) -> Result<()>,
+) -> Result<Vec<(Instant, Instant)>> {
+    // A thread that failed to pin still takes part, or the others would wait for
+    // it for ever.
+    let pinned = pin(cpu);
+    // Filled after the pinning: Linux takes a page from the node of the thread that
+    // writes to it first.
+    let times = match kernel {
+        Kernel::Read => {
+            let a: Vec<u64> = (0..len as u64).collect();
+            timed(shared, passes, || {
+                black_box(read_pass(black_box(&a)));
+            })
+        }
+        Kernel::Triad => {
+            let mut a: Vec<f64> = (0..len).map(|i| i as f64).collect();
+            let b = a.clone();
+            let c = a.clone();
+            timed(shared, passes, || {
+                triad_pass(black_box(&mut a), black_box(&b), black_box(&c), black_box(3.0));
+            })
+        }
+    };
+    pinned.map(|()| times)
+}
+
+fn timed(shared: &Shared, passes: usize, mut sweep: impl FnMut()) -> Vec<(Instant, Instant)> {
+    // Warm-up, and the last of these sweeps says how many of them make a pass.
+    let mut one_sweep = Duration::ZERO;
+    for _ in 0..WARM_UP_SWEEPS {
+        shared.barrier.wait();
+        let start = Instant::now();
+        sweep();
+        one_sweep = start.elapsed();
+    }
+    if shared.barrier.wait().is_leader() {
+        let sweeps = PASS_TIME.as_secs_f64() / one_sweep.as_secs_f64().max(1e-9);
+        shared.sweeps.store((sweeps.ceil() as usize).max(1), Ordering::Relaxed);
+    }
+    // The barrier makes the number of the leader visible to all.
+    shared.barrier.wait();
+    let sweeps = shared.sweeps.load(Ordering::Relaxed);
+
     (0..passes)
         .map(|_| {
-            barrier.wait();
+            shared.barrier.wait();
             let start = Instant::now();
-            pass();
+            for _ in 0..sweeps {
+                sweep();
+            }
             (start, Instant::now())
         })
         .collect()
 }
 
 /// (best, median) GB/s. A pass lasts from the first thread to start until the
-/// last one to finish. The first pass is a warm-up, as in STREAM.
+/// last one to finish.
 fn bandwidth(times: &[Vec<(Instant, Instant)>], bytes: usize) -> (f64, f64) {
-    let mut rates: Vec<f64> = (1..times[0].len())
+    let mut rates: Vec<f64> = (0..times[0].len())
         .map(|p| {
             let start = times.iter().map(|t| t[p].0).min().expect("there are threads");
             let end = times.iter().map(|t| t[p].1).max().expect("there are threads");
@@ -184,8 +264,8 @@ fn bandwidth(times: &[Vec<(Instant, Instant)>], bytes: usize) -> (f64, f64) {
 }
 
 pub fn measure(mib_per_array: usize, passes: usize) -> Result<()> {
-    if mib_per_array == 0 || passes < 2 {
-        bail!("--mib-per-array must be at least 1 and --passes at least 2");
+    if mib_per_array == 0 || passes == 0 {
+        bail!("--mib-per-array and --passes must be at least 1");
     }
     let groups = groups(Path::new("/sys/devices/system"))?;
     let threads = groups.iter().map(|g| g.cpus.len()).max().context("no NUMA node with CPUs")?;
@@ -200,8 +280,8 @@ pub fn measure(mib_per_array: usize, passes: usize) -> Result<()> {
     }
 
     println!(
-        "GB/s (10^9 bytes), {mib_per_array} MiB per array and thread, a thread per core, {} passes",
-        passes - 1
+        "GB/s (10^9 bytes), {mib_per_array} MiB per array and thread, a thread per core, {passes} passes of ~{} ms",
+        PASS_TIME.as_millis()
     );
     println!(
         "{:<10} {:>7} {:>10} {:>12} {:>11} {:>13}",
@@ -210,8 +290,8 @@ pub fn measure(mib_per_array: usize, passes: usize) -> Result<()> {
     let len = mib_per_array * MIB / 8;
     for group in &groups {
         let measure = |kernel: Kernel| -> Result<(f64, f64)> {
-            let times = run(&group.cpus, kernel, len, passes, pin_to)?;
-            Ok(bandwidth(&times, group.cpus.len() * kernel.arrays() * len * 8))
+            let run = run(&group.cpus, kernel, len, passes, pin_to)?;
+            Ok(bandwidth(&run.times, group.cpus.len() * kernel.arrays() * len * 8 * run.sweeps))
         };
         let read = measure(Kernel::Read)?;
         let triad = measure(Kernel::Triad)?;
@@ -231,7 +311,6 @@ pub fn measure(mib_per_array: usize, passes: usize) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
 
     #[test]
     fn cpu_lists() {
@@ -267,13 +346,13 @@ mod tests {
     fn a_pass_lasts_until_the_last_thread() {
         let t = Instant::now();
         let at = |ms| t + Duration::from_millis(ms);
-        let times = vec![
-            vec![(at(0), at(1)), (at(10), at(20)), (at(100), at(150))],
-            vec![(at(0), at(1)), (at(15), at(110)), (at(100), at(120))],
-        ];
+        let times = vec![vec![(at(10), at(20)), (at(200), at(250))], vec![(at(15), at(110)), (at(200), at(220))]];
         let (best, median) = bandwidth(&times, 1_000_000_000);
         assert!((best - 20.0).abs() < 1e-6, "{best}");
         assert!((median - 20.0).abs() < 1e-6, "{median}");
+        let (best, median) = bandwidth(&times[1..], 95_000_000);
+        assert!((best - 4.75).abs() < 1e-6, "{best}");
+        assert!((median - 4.75).abs() < 1e-6, "{median}");
     }
 
     #[test]
@@ -283,9 +362,18 @@ mod tests {
         triad_pass(&mut a, &[1.0, 2.0], &[10.0, 20.0], 3.0);
         assert_eq!(a, [31.0, 62.0]);
         for kernel in [Kernel::Read, Kernel::Triad] {
-            let times = run(&[0, 1], kernel, 1 << 16, 3, |_| Ok(())).unwrap();
-            assert_eq!(times.iter().map(Vec::len).collect::<Vec<_>>(), [3, 3]);
-            assert!(run(&[0, 1], kernel, 1 << 10, 3, |cpu| if cpu == 1 { bail!("no") } else { Ok(()) }).is_err());
+            let done = run(&[0, 1], kernel, 1 << 16, 2, |_| Ok(())).unwrap();
+            assert_eq!(done.times.iter().map(Vec::len).collect::<Vec<_>>(), [2, 2]);
+            assert!(done.sweeps > 1, "{}", done.sweeps);
+            assert!(run(&[0, 1], kernel, 1 << 10, 1, |cpu| if cpu == 1 { bail!("no") } else { Ok(()) }).is_err());
         }
+    }
+
+    /// The threads that are already there must not wait for the missing one.
+    #[test]
+    fn a_thread_that_cannot_be_created_is_an_error() {
+        let fail_third = |n| if n == 2 { Err(std::io::ErrorKind::WouldBlock.into()) } else { Ok(()) };
+        let result = run_with(&[0, 1, 2, 3], Kernel::Read, 1 << 10, 1, |_| Ok(()), fail_third);
+        assert!(result.is_err());
     }
 }

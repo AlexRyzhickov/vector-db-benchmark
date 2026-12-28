@@ -82,8 +82,8 @@ enum Command {
         #[arg(long, default_value_t = 128)]
         mib_per_array: usize,
 
-        /// Passes over the arrays, the first one is not counted.
-        #[arg(long, default_value_t = 21)]
+        /// Passes that are timed, about 100 ms each.
+        #[arg(long, default_value_t = 20)]
         passes: usize,
     },
 }

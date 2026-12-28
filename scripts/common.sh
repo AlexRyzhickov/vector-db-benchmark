@@ -112,7 +112,8 @@ write_machine_info() {
     printf 'collected_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "memory slots: $slots (udevadm.txt)"
     echo
-    "$UTILS_BIN" membw 2>&1 || echo "WARNING: memory bandwidth is not measured"
+    # It takes seconds. Whatever happens to it, the scenarios must go on.
+    timeout -k 10 300 "$UTILS_BIN" membw 2>&1 || echo "WARNING: memory bandwidth is not measured"
   } | tee "$dir/memory_bandwidth.txt"
 }
 
