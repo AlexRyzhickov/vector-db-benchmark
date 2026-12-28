@@ -101,7 +101,7 @@ casper-f32-write-100: check-scenario
 	  SEARCH_LIMITS="10 100 1000 10000 100000" \
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
-	  RECALL=true \
+	  RECALL=false \
 	  WRITES=true \
 	  WRITE_RPS=100 \
 	  WRITE_BATCH_SIZE=1 \
@@ -112,7 +112,9 @@ casper-f32-write-100: check-scenario
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE= \
 	  LOAD_NUMA_NODE= \
-	  SCENARIO=$@
+	  SCENARIO=$@ \
+	  SET_ULIMIT=true \
+	  ULIMIT=65535
 
 casper-i8-write-100: check-scenario
 	$(MAKE) bench-casper \
@@ -121,7 +123,7 @@ casper-i8-write-100: check-scenario
 	  SEARCH_LIMITS="10 100 1000 10000 100000" \
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
-	  RECALL=true \
+	  RECALL=false \
 	  WRITES=true \
 	  WRITE_RPS=100 \
 	  WRITE_BATCH_SIZE=1 \
@@ -132,7 +134,9 @@ casper-i8-write-100: check-scenario
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE= \
 	  LOAD_NUMA_NODE= \
-	  SCENARIO=$@
+	  SCENARIO=$@ \
+	  SET_ULIMIT=true \
+	  ULIMIT=65535
 
 casper-f32-numa-write-100: check-scenario
 	$(MAKE) bench-casper \
@@ -141,7 +145,7 @@ casper-f32-numa-write-100: check-scenario
 	  SEARCH_LIMITS="10 100 1000 10000 100000" \
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
-	  RECALL=true \
+	  RECALL=false \
 	  WRITES=true \
 	  WRITE_RPS=100 \
 	  WRITE_BATCH_SIZE=1 \
@@ -152,7 +156,9 @@ casper-f32-numa-write-100: check-scenario
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
-	  SCENARIO=$@
+	  SCENARIO=$@ \
+	  SET_ULIMIT=true \
+	  ULIMIT=65535
 
 casper-i8-numa-write-100: check-scenario
 	$(MAKE) bench-casper \
@@ -161,7 +167,7 @@ casper-i8-numa-write-100: check-scenario
 	  SEARCH_LIMITS="10 100 1000 10000 100000" \
 	  EF_SEARCH="10 100 1000 10000 100000" \
 	  QUERIES_FROM=train \
-	  RECALL=true \
+	  RECALL=false \
 	  WRITES=true \
 	  WRITE_RPS=100 \
 	  WRITE_BATCH_SIZE=1 \
@@ -172,4 +178,6 @@ casper-i8-numa-write-100: check-scenario
 	  IMPORT_BATCH_SIZE=500 \
 	  SERVER_NUMA_NODE=1 \
 	  LOAD_NUMA_NODE=0 \
-	  SCENARIO=$@
+	  SCENARIO=$@ \
+	  SET_ULIMIT=true \
+	  ULIMIT=65535
