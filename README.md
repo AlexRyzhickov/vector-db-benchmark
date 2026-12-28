@@ -32,7 +32,7 @@ When one of them cannot be collected, the file says why and the run goes on.
 1) Download the release archive:
 
 ```bash
-wget https://github.com/AlexRyzhickov/vector-db-benchmark/releases/download/v0.4.0/vector-db-benchmark-x86_64-unknown-linux-gnu.tar.gz
+wget https://github.com/AlexRyzhickov/vector-db-benchmark/releases/download/v0.5.0/vector-db-benchmark-x86_64-unknown-linux-gnu.tar.gz
 ```
 
 2) Extract:
