@@ -426,6 +426,37 @@ check_hwmon() {
   fi
 }
 
+# apply_ulimit SET_ULIMIT ULIMIT
+# With true set the limit of open files (ulimit -n) of this script and of all it
+# starts, the server too. A container does not inherit it: ULIMIT_DOCKER has the
+# `docker run` arguments for that.
+ULIMIT_DOCKER=()
+apply_ulimit() {
+  if [[ "$1" != "true" && "$1" != "false" ]]; then
+    echo "ERROR: SET_ULIMIT must be 'true' or 'false', got '$1'" >&2
+    return 1
+  fi
+  if [[ "$1" == "false" ]]; then
+    if [[ -n "$2" ]]; then
+      echo "ERROR: ULIMIT=$2 does nothing with SET_ULIMIT=false, add SET_ULIMIT=true" >&2
+      return 1
+    fi
+    return 0
+  fi
+  if ! [[ "$2" =~ ^[1-9][0-9]*$ ]]; then
+    echo "ERROR: SET_ULIMIT=true needs ULIMIT, a positive number of open files, got '$2'" >&2
+    return 1
+  fi
+  local before
+  before="$(ulimit -Sn)"
+  if ! ulimit -n "$2"; then
+    echo "ERROR: cannot set the limit of open files to $2, the hard limit is $(ulimit -Hn)" >&2
+    return 1
+  fi
+  ULIMIT_DOCKER=(--ulimit "nofile=$2:$2")
+  log "Limit of open files: $before -> $(ulimit -Sn)"
+}
+
 # Stop container $1, save its output to $2.stdout / $2.stderr and remove it.
 # Safe to call when the name is empty or the container is gone.
 stop_container() {

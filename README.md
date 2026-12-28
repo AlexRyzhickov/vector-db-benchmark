@@ -191,6 +191,8 @@ Index lag: <n> vectors at the end of the load, caught up in <s>s
 - `SEARCH_LIMITS` — list of `k` values (`top-k`) to benchmark sequentially.
 - `QUERIES_FROM` — split of the HDF5 file the queries are taken from: `train` (default, the vectors that are in the index) or `test` (vectors that are not). `train` is always what is imported.
 - `RECALL` — `true` measures recall of the index before the load, `false` (default) does not. See [Recall](#recall).
+- `SET_ULIMIT` — `true` sets the limit of open files (`ulimit -n`) of the server and the bench to `ULIMIT`, `false` (default) keeps that of the shell. The scenarios with writes set it to 65535: with a low limit Qdrant fails with `Too many open files` and the collection turns `red`. When the limit cannot be set, the run does not start.
+- `ULIMIT` — that limit, e.g. `65535`. Required with `SET_ULIMIT=true`, an error without it.
 
 ```bash
 make bench-casper \

@@ -80,6 +80,10 @@ CASPER_DOCKER_IMAGE="${CASPER_DOCKER_IMAGE:-}"
 # Hardware sampler inside bench (k=<k>/hw.csv). Optional with
 # SERVER_RUNTIME=binary, always off with SERVER_RUNTIME=docker.
 HWMON="${HWMON:-true}"
+# true = set the limit of open files (ulimit -n) to $ULIMIT for the server
+# and the bench, false = keep that of the shell.
+SET_ULIMIT="${SET_ULIMIT:-false}"
+ULIMIT="${ULIMIT:-}"
 
 CASPER_COLLECTION="test_collection"
 CASPER_BASE_URL="http://localhost:7222"
@@ -120,6 +124,7 @@ else
   : "${CASPER_DOCKER_IMAGE:?ERROR: CASPER_DOCKER_IMAGE is required for SERVER_RUNTIME=docker}"
 fi
 check_hwmon "$HWMON"
+apply_ulimit "$SET_ULIMIT" "$ULIMIT"
 check_quantization "$QUANTIZATION"
 check_queries_from "$QUERIES_FROM"
 check_recall "$RECALL"
@@ -201,6 +206,8 @@ SERVER_NUMA_NODE=$SERVER_NUMA_NODE
 LOAD_NUMA_NODE=$LOAD_NUMA_NODE
 SERVER_RUNTIME=$SERVER_RUNTIME
 HWMON=$HWMON
+SET_ULIMIT=$SET_ULIMIT
+ULIMIT=$ULIMIT
 CASPER_DOCKER_IMAGE=$([[ "$SERVER_RUNTIME" == "docker" ]] && echo "$CASPER_DOCKER_IMAGE" || true)
 EOF
 
@@ -221,6 +228,7 @@ if [[ "$SERVER_RUNTIME" == "docker" ]]; then
   # hits a user's own `casper` container.
   docker run -d --name "$CASPER_CONTAINER" \
     "${NUMA_DOCKER[@]}" \
+    ${ULIMIT_DOCKER[@]+"${ULIMIT_DOCKER[@]}"} \
     -p 7222:7222 -p 7223:7223 -p 7224:7224 \
     -e LICENSE_TOKEN="$LICENSE_TOKEN" \
     -e RUST_LOG="${RUST_LOG:-info}" \

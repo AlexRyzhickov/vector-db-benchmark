@@ -81,6 +81,10 @@ QDRANT_DOCKER_IMAGE="${QDRANT_DOCKER_IMAGE:-}"
 # Hardware sampler inside bench (k=<k>/hw.csv). Optional with
 # SERVER_RUNTIME=binary, always off with SERVER_RUNTIME=docker.
 HWMON="${HWMON:-true}"
+# true = set the limit of open files (ulimit -n) to $ULIMIT for the server
+# and the bench, false = keep that of the shell.
+SET_ULIMIT="${SET_ULIMIT:-false}"
+ULIMIT="${ULIMIT:-}"
 # Create the collection with optimizers_config, from <f32|i8>-segments-<n>.json
 # instead of <f32|i8>.json, only when this flag is enabled.
 USE_OPTIMIZERS_CONFIG="${QDRANT_USE_OPTIMIZERS_CONFIG:-false}"
@@ -129,6 +133,7 @@ else
   : "${QDRANT_DOCKER_IMAGE:?ERROR: QDRANT_DOCKER_IMAGE is required for SERVER_RUNTIME=docker}"
 fi
 check_hwmon "$HWMON"
+apply_ulimit "$SET_ULIMIT" "$ULIMIT"
 check_quantization "$QUANTIZATION"
 check_queries_from "$QUERIES_FROM"
 check_recall "$RECALL"
@@ -222,6 +227,8 @@ QDRANT_USE_OPTIMIZERS_CONFIG=$USE_OPTIMIZERS_CONFIG
 QDRANT_DEFAULT_SEGMENT_NUMBER=$DEFAULT_SEGMENT_NUMBER
 SERVER_RUNTIME=$SERVER_RUNTIME
 HWMON=$HWMON
+SET_ULIMIT=$SET_ULIMIT
+ULIMIT=$ULIMIT
 QDRANT_DOCKER_IMAGE=$([[ "$SERVER_RUNTIME" == "docker" ]] && echo "$QDRANT_DOCKER_IMAGE" || true)
 EOF
 
@@ -238,6 +245,7 @@ if [[ "$SERVER_RUNTIME" == "docker" ]]; then
   docker rm -f "$QDRANT_CONTAINER" >/dev/null 2>&1 || true
   docker run -d --name "$QDRANT_CONTAINER" \
     "${NUMA_DOCKER[@]}" \
+    ${ULIMIT_DOCKER[@]+"${ULIMIT_DOCKER[@]}"} \
     -p 6333:6333 -p 6334:6334 \
     "$QDRANT_DOCKER_IMAGE" >/dev/null
   log "Qdrant container=$QDRANT_CONTAINER"

@@ -75,6 +75,11 @@ QDRANT_DOCKER_IMAGE ?= qdrant/qdrant:$(QDRANT_VERSION)
 # SERVER_RUNTIME=docker.
 HWMON ?= true
 
+# Limit of open files (ulimit -n) of the server and the bench: false keeps that of
+# the shell, true sets it to ULIMIT, which is then required.
+SET_ULIMIT ?= false
+ULIMIT ?=
+
 # The Python environment of recall.py is needed only with RECALL=true.
 RECALL_DEP := $(if $(filter true,$(RECALL)),$(RECALL_PYTHON))
 
@@ -106,6 +111,7 @@ bench-casper: check-run-id $(CASPER_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN) $(UTI
 	 RUN_LABEL="$(RUN_LABEL)" \
 	 SERVER_RUNTIME="$(SERVER_RUNTIME)" \
 	 HWMON="$(HWMON)" \
+	 SET_ULIMIT="$(SET_ULIMIT)" ULIMIT="$(ULIMIT)" \
 	 CASPER_VERSION="$(CASPER_VERSION)" \
 	 CASPER_DOCKER_IMAGE="$(CASPER_DOCKER_IMAGE)" \
 	 ./scripts/bench_casper.sh
@@ -127,6 +133,7 @@ bench-qdrant: check-run-id $(QDRANT_SERVER_DEP) $(IMPORT_BIN) $(BENCH_BIN) $(UTI
 	 RUN_LABEL="$(RUN_LABEL)" \
 	 SERVER_RUNTIME="$(SERVER_RUNTIME)" \
 	 HWMON="$(HWMON)" \
+	 SET_ULIMIT="$(SET_ULIMIT)" ULIMIT="$(ULIMIT)" \
 	 QDRANT_VERSION="$(QDRANT_VERSION)" \
 	 QDRANT_DOCKER_IMAGE="$(QDRANT_DOCKER_IMAGE)" \
 	 QDRANT_USE_OPTIMIZERS_CONFIG="$(QDRANT_USE_OPTIMIZERS_CONFIG)" \

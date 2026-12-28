@@ -75,6 +75,8 @@ help:
 	@echo "  RUN_LABEL=$(RUN_LABEL)  (optional note, kept in run.env)"
 	@echo "  SERVER_RUNTIME=$(SERVER_RUNTIME)  (binary | docker — how the server is started)"
 	@echo "  HWMON=$(HWMON)  (true | false — hardware trace k=<k>/hw.csv; always off with SERVER_RUNTIME=docker)"
+	@echo "  SET_ULIMIT=$(SET_ULIMIT)  (true | false — set the limit of open files, ulimit -n, to ULIMIT)"
+	@echo "  ULIMIT=$(ULIMIT)  (e.g. 65535; required with SET_ULIMIT=true, an error without it)"
 	@echo "  CASPER_DOCKER_IMAGE=$(CASPER_DOCKER_IMAGE)"
 	@echo "  QDRANT_DOCKER_IMAGE=$(QDRANT_DOCKER_IMAGE)"
 	@echo "  CASPER_VERSION=$(CASPER_VERSION)"
