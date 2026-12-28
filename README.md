@@ -18,6 +18,13 @@ Everything one run writes, the server logs and the benchmark outputs, is in one 
         └── collection.jsonl | telemetry.jsonl # WRITES=true: Casper | Qdrant during the load
 ```
 
+The first scenario of a run also writes two files for all of them into `results/<RUN_ID>/hardware/`, before its server starts:
+
+- `dmidecode.txt` — BIOS, board and memory modules, without serial numbers, UUIDs and asset tags. `dmidecode` needs root or passwordless `sudo`.
+- `memory_bandwidth.txt` — how many memory slots are populated, and the memory bandwidth of every NUMA node and of all of them at once: `read` (a sum of an array) and `triad` (as in STREAM). The same test is available on its own as `./bin/utils membw`.
+
+When one of them cannot be collected, the file says why and the run goes on.
+
 `RUN_ID` is the UTC start time of the `make` invocation (all its scenarios share it). It can be set, `RUN_ID=<name>`; when `results/<RUN_ID>/` already exists, `make` refuses to start, so earlier runs are never overwritten. `RUN_LABEL` is an optional note, kept in `run.env`. Each `bench` run also writes a hardware trace `k=<k>/hw.csv` next to the log: per-core CPU, system RAM/swap, and the server process RSS, sampled once per second so RPS can be aligned with host load. The same sampler is available on its own as `./bin/hwmon`. Turn the trace off with `HWMON=false`; it is always off with `SERVER_RUNTIME=docker`.
 
 ## Download and Extract

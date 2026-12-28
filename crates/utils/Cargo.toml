@@ -2,7 +2,7 @@
 name = "utils"
 version = "0.1.0"
 edition = "2024"
-description = "Collection info and readiness checks for Casper and Qdrant"
+description = "Collection info and readiness checks for Casper and Qdrant, memory bandwidth"
 
 [[bin]]
 name = "utils"
@@ -13,3 +13,6 @@ clap = { version = "4", features = ["derive"] }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 serde_json = "1"
 anyhow = "1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"

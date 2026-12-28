@@ -1,7 +1,8 @@
 //! Questions the bench scripts ask a Casper or Qdrant collection over HTTP:
 //! what it looks like (`info`) and whether it is ready for a load test
-//! (`wait-ready`).
+//! (`wait-ready`). And the memory bandwidth of the machine (`membw`).
 
+mod membw;
 mod ready;
 
 use anyhow::{Context, Result, bail};
@@ -20,7 +21,7 @@ enum Backend {
 }
 
 #[derive(Parser, Debug)]
-#[command(name = "utils", about = "Collection info and readiness checks for Casper and Qdrant.")]
+#[command(name = "utils", about = "Collection info and readiness checks for Casper and Qdrant, memory bandwidth.")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -74,6 +75,16 @@ enum Command {
         /// Seconds between polls.
         #[arg(long, default_value_t = 2)]
         interval: u64,
+    },
+    /// Measure the memory bandwidth of every NUMA node and of all of them at once.
+    Membw {
+        /// Size of an array of one thread, which has up to three.
+        #[arg(long, default_value_t = 128)]
+        mib_per_array: usize,
+
+        /// Passes over the arrays, the first one is not counted.
+        #[arg(long, default_value_t = 21)]
+        passes: usize,
     },
 }
 
@@ -196,6 +207,7 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
+        Command::Membw { mib_per_array, passes } => membw::measure(mib_per_array, passes),
         Command::WaitReady {
             target,
             one_segment,

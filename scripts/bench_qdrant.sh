@@ -190,6 +190,7 @@ fi
 mkdir -p "$LOGS_DIR"
 BENCH_VERSION="$(bench_version "$PERF_DIR")"
 log "Bench version: $BENCH_VERSION"
+write_machine_info "$RESULTS_DIR/$RUN_ID/hardware"
 write_host_info "$RUN_DIR/hardware.txt"
 printf '%s\n' "$BENCH_VERSION" >"$RUN_DIR/bench_version.txt"
 cp "$COLLECTION_FILE" "$RUN_DIR/create_collection.json"

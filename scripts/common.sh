@@ -75,6 +75,41 @@ write_host_info() {
   } >"$out"
 }
 
+# What is measured once for all scenarios of a run, in <RUN_ID>/hardware ($1) by
+# the first of them, before its server starts:
+#   dmidecode.txt         BIOS, board, memory modules
+#   memory_bandwidth.txt  populated memory slots and the bandwidth
+# Neither fails the run, the reason is in the file instead.
+write_machine_info() {
+  local dir="$1"
+  local dmi=(dmidecode) dmi_out slots="unknown"
+  if [[ -e "$dir/memory_bandwidth.txt" ]]; then
+    return 0
+  fi
+  mkdir -p "$dir"
+
+  # The number of populated channels and their speed set the bandwidth. Without
+  # serial numbers, UUIDs and asset tags: results are committed. dmidecode needs
+  # root; `sudo -n` never asks for a password.
+  [[ "$(id -u)" == 0 ]] || dmi=(sudo -n dmidecode)
+  if ! command -v dmidecode >/dev/null 2>&1; then
+    dmi_out="dmidecode: not installed"
+  elif ! dmi_out="$("${dmi[@]}" 2>&1)"; then
+    dmi_out="dmidecode: failed (needs root): $dmi_out"
+  else
+    slots="$(grep -cE '^[[:space:]]+Size: [0-9]+ [MGT]B' <<<"$dmi_out" || true) populated, $(grep -cE '^[[:space:]]+Size: No Module Installed' <<<"$dmi_out" || true) empty"
+  fi
+  grep -viE 'serial number|uuid|asset tag' <<<"$dmi_out" >"$dir/dmidecode.txt" || true
+
+  log "Measuring memory bandwidth: $dir/memory_bandwidth.txt"
+  {
+    printf 'collected_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "memory slots: $slots (dmidecode.txt)"
+    echo
+    "$UTILS_BIN" membw 2>&1 || echo "WARNING: memory bandwidth is not measured"
+  } | tee "$dir/memory_bandwidth.txt"
+}
+
 # --- directory hygiene ------------------------------------------------------
 # Remove everything inside $dir except the file named $keep. Used to wipe
 # server storage/logs from previous runs while preserving the executable.
