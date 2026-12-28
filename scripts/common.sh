@@ -75,36 +75,42 @@ write_host_info() {
   } >"$out"
 }
 
-# What is measured once for all scenarios of a run, in <RUN_ID>/hardware ($1) by
+# What is collected once for all scenarios of a run, in <RUN_ID>/hardware ($1) by
 # the first of them, before its server starts:
-#   dmidecode.txt         BIOS, board, memory modules
+#   udevadm.txt           machine, board, BIOS and memory modules
 #   memory_bandwidth.txt  populated memory slots and the bandwidth
 # Neither fails the run, the reason is in the file instead.
 write_machine_info() {
   local dir="$1"
-  local dmi=(dmidecode) dmi_out slots="unknown"
+  local dmi=/sys/devices/virtual/dmi/id
+  local field modules="" slots="unknown"
   if [[ -e "$dir/memory_bandwidth.txt" ]]; then
     return 0
   fi
   mkdir -p "$dir"
 
-  # The number of populated channels and their speed set the bandwidth. Without
-  # serial numbers, UUIDs and asset tags: results are committed. dmidecode needs
-  # root; `sudo -n` never asks for a password.
-  [[ "$(id -u)" == 0 ]] || dmi=(sudo -n dmidecode)
-  if ! command -v dmidecode >/dev/null 2>&1; then
-    dmi_out="dmidecode: not installed"
-  elif ! dmi_out="$("${dmi[@]}" 2>&1)"; then
-    dmi_out="dmidecode: failed (needs root): $dmi_out"
-  else
-    slots="$(grep -cE '^[[:space:]]+Size: [0-9]+ [MGT]B' <<<"$dmi_out" || true) populated, $(grep -cE '^[[:space:]]+Size: No Module Installed' <<<"$dmi_out" || true) empty"
+  # The number of populated channels and their speed set the bandwidth. systemd
+  # reads the modules from the tables of the BIOS at boot, so unlike dmidecode
+  # this needs no root. Without serial numbers and asset tags: results are
+  # committed.
+  if command -v udevadm >/dev/null 2>&1; then
+    modules="$(udevadm info --query=property --path="$dmi" 2>/dev/null | grep '^MEMORY_' | grep -vE 'SERIAL|ASSET_TAG' || true)"
   fi
-  grep -viE 'serial number|uuid|asset tag' <<<"$dmi_out" >"$dir/dmidecode.txt" || true
+  if [[ -n "$modules" ]]; then
+    slots="$(grep -cE '^MEMORY_DEVICE_[0-9]+_SIZE=[1-9]' <<<"$modules" || true) populated of $(sed -n 's/^MEMORY_ARRAY_NUM_DEVICES=//p' <<<"$modules")"
+  fi
+  {
+    for field in sys_vendor product_name board_vendor board_name bios_vendor bios_version bios_date; do
+      echo "$field: $(cat "$dmi/$field" 2>/dev/null || echo unknown)"
+    done
+    echo
+    echo "${modules:-memory modules: unknown, udevadm is missing or too old, or the BIOS does not list them}"
+  } >"$dir/udevadm.txt"
 
   log "Measuring memory bandwidth: $dir/memory_bandwidth.txt"
   {
     printf 'collected_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    echo "memory slots: $slots (dmidecode.txt)"
+    echo "memory slots: $slots (udevadm.txt)"
     echo
     "$UTILS_BIN" membw 2>&1 || echo "WARNING: memory bandwidth is not measured"
   } | tee "$dir/memory_bandwidth.txt"

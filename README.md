@@ -20,7 +20,7 @@ Everything one run writes, the server logs and the benchmark outputs, is in one 
 
 The first scenario of a run also writes two files for all of them into `results/<RUN_ID>/hardware/`, before its server starts:
 
-- `dmidecode.txt` — BIOS, board and memory modules, without serial numbers, UUIDs and asset tags. `dmidecode` needs root or passwordless `sudo`.
+- `udevadm.txt` — machine, board, BIOS and memory modules (slot, size, speed), from `udevadm` and `/sys`, without serial numbers and asset tags. Root is not needed.
 - `memory_bandwidth.txt` — how many memory slots are populated, and the memory bandwidth of every NUMA node and of all of them at once: `read` (a sum of an array) and `triad` (as in STREAM). The same test is available on its own as `./bin/utils membw`.
 
 When one of them cannot be collected, the file says why and the run goes on.
